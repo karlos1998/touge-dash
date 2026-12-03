@@ -37,8 +37,10 @@ class CloudSessionRefreshTest {
                 assertTrue(auth.login("driver@example.test", "secret", "test-token"))
                 assertEquals("/api/v1/auth/login", server.takeRequest().path)
 
+                val wrongAccount = original.copy(account = CloudAccount("driver-2", "other@example.test", "Other"))
+                val failedResponses = listOf(503 to "{}", 401 to "{}", 200 to "{}", 200 to Json.encodeToString(wrongAccount))
                 var retryKey: String? = null
-                for ((status, body) in listOf(503 to "{}", 401 to "{}", 200 to "{}")) {
+                for ((status, body) in failedResponses) {
                     server.enqueue(MockResponse().setResponseCode(status).setBody(body))
                     assertTrue(runCatching { auth.request("/api/v1/me") }.isFailure)
                     val request = server.takeRequest()

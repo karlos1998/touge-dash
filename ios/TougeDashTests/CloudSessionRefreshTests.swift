@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class CloudSessionRefreshTests: XCTestCase {
     func testUnavailableServerAndUnexpectedUnauthorizedKeepStoredSession() async throws {
-        for host in ["offline.test", "unavailable.test", "gateway.test", "malformed.test"] {
+        for host in ["offline.test", "unavailable.test", "gateway.test", "malformed.test", "wrong-account.test"] {
             let (service, credentials, original) = try makeService(host: host)
 
             do {
@@ -14,6 +14,12 @@ final class CloudSessionRefreshTests: XCTestCase {
             } catch CloudAPIError.sessionRejected {
                 XCTFail("Temporary refresh failure rejected the session for \(host)")
             } catch {
+                if host == "wrong-account.test" {
+                    guard case CloudAPIError.invalidResponse = error else {
+                        XCTFail("Expected an invalid response for a different account, got \(error)")
+                        continue
+                    }
+                }
                 let saved = try XCTUnwrap(credentials.load())
                 XCTAssertEqual(saved.refreshToken, original.refreshToken, host)
                 XCTAssertNotNil(saved.refreshRequestID, host)
@@ -95,6 +101,8 @@ private final class RefreshURLProtocol: URLProtocol, @unchecked Sendable {
         case "unavailable.test": (503, "{}")
         case "gateway.test": (401, "{}")
         case "malformed.test": (200, "{}")
+        case "wrong-account.test":
+            (200, #"{"accessToken":"other","accessTokenExpiresAt":"2099-01-01T00:00:00Z","refreshToken":"other","account":{"id":"00000000-0000-0000-0000-000000000001","email":"other@example.test","displayName":"Other"}}"#)
         case let host? where host.hasSuffix(".retry.test") &&
             host.components(separatedBy: ".").first == request.value(forHTTPHeaderField: "Idempotency-Key")?.lowercased():
             (503, "{}")

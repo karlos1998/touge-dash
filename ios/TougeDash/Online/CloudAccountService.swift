@@ -279,6 +279,7 @@ final class CloudAccountService: ObservableObject {
         do {
             let refreshed = try await pending.task.value
             guard session?.refreshToken == refreshToken else { return }
+            guard refreshed.account.id == current.account.id else { throw CloudAPIError.invalidResponse }
             try accept(refreshed)
         } catch CloudAPIError.sessionRejected {
             if session?.refreshToken == refreshToken {

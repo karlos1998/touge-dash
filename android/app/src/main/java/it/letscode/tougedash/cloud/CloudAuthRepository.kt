@@ -146,6 +146,7 @@ class CloudAuthRepository internal constructor(
             throw failure
         }
         val refreshed = json.decodeFromString<CloudAuthSession>(response.second)
+        check(refreshed.account.id == current.account.id) { "Invalid session response" }
         synchronized(sessionLock) {
             if (mutableSession.value != current) error("Session changed")
             accept(refreshed)
