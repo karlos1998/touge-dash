@@ -1,15 +1,21 @@
 import Foundation
 import Security
 
-enum CloudCredentialStore {
+protocol CloudSessionStore {
+    func load() -> CloudAuthSession?
+    func save(_ session: CloudAuthSession) throws
+    func clear()
+}
+
+struct CloudCredentialStore: CloudSessionStore {
     private static let service = "it.letscode.touge-dash.cloud"
     private static let account = "current-session"
 
-    static func load() -> CloudAuthSession? {
+    func load() -> CloudAuthSession? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrService as String: Self.service,
+            kSecAttrAccount as String: Self.account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
@@ -19,12 +25,12 @@ enum CloudCredentialStore {
         return try? JSONDecoder.tougeDashCloud().decode(CloudAuthSession.self, from: data)
     }
 
-    static func save(_ session: CloudAuthSession) throws {
+    func save(_ session: CloudAuthSession) throws {
         let data = try JSONEncoder.tougeDashCloud().encode(session)
         let key: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrService as String: Self.service,
+            kSecAttrAccount as String: Self.account
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: data,
@@ -42,11 +48,11 @@ enum CloudCredentialStore {
         }
     }
 
-    static func clear() {
+    func clear() {
         SecItemDelete([
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrService as String: Self.service,
+            kSecAttrAccount as String: Self.account
         ] as CFDictionary)
     }
 }

@@ -28,6 +28,7 @@
 		3BCB3D0B6BC454922D743146 /* WatchTelemetryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EC0840422B283BEFAECA00 /* WatchTelemetryController.swift */; };
 		3D36302E4ADB8DAAB6E746E4 /* DashboardTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1008C0FBAC866F95BABD8A9B /* DashboardTemplateStore.swift */; };
 		418EFD2CB073246DEB3FA87F /* DriveVideoRecordingCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324ECA2B4DB8807A9925483F /* DriveVideoRecordingCard.swift */; };
+		422E02D5778504570BDCF404 /* CloudSessionRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0895D547B9EBC3EA495BB1F2 /* CloudSessionRefreshTests.swift */; };
 		4423D8E79B07BC7DC7227C27 /* WatchTelemetryPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E9597493A5E8B4F4FE0524 /* WatchTelemetryPayload.swift */; };
 		44EC962E52388A57767D2763 /* DriveVideoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFB9F44D2E057B4F68D3983 /* DriveVideoModels.swift */; };
 		461565700F8C1458526589B9 /* DashboardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8920142F4ACD5BE349220C77 /* DashboardModels.swift */; };
@@ -133,6 +134,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0895D547B9EBC3EA495BB1F2 /* CloudSessionRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSessionRefreshTests.swift; sourceTree = "<group>"; };
 		0995A0CC3CAECAE373495929 /* DashboardTemplateControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTemplateControls.swift; sourceTree = "<group>"; };
 		1008C0FBAC866F95BABD8A9B /* DashboardTemplateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTemplateStore.swift; sourceTree = "<group>"; };
 		1B05E162CFE078B735FA31F7 /* DriveVideoFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveVideoFeatureTests.swift; sourceTree = "<group>"; };
@@ -439,6 +441,7 @@
 			children = (
 				FDCAC7661E07CE70028705CE /* CarPlayTelemetryPresentationTests.swift */,
 				540345614ECEE8151C103CAD /* CloudPasswordPolicyTests.swift */,
+				0895D547B9EBC3EA495BB1F2 /* CloudSessionRefreshTests.swift */,
 				5040EC799703D53C4627A5F7 /* DashboardTemplateTests.swift */,
 				1B05E162CFE078B735FA31F7 /* DriveVideoFeatureTests.swift */,
 				4755566114D5FAA70D71C3DF /* EMUProtocolTests.swift */,
@@ -641,6 +644,7 @@
 			files = (
 				F05CAE03331A78863A04A095 /* CarPlayTelemetryPresentationTests.swift in Sources */,
 				AF1310959A34802521674372 /* CloudPasswordPolicyTests.swift in Sources */,
+				422E02D5778504570BDCF404 /* CloudSessionRefreshTests.swift in Sources */,
 				ACF330D29DAF30624D6ECE14 /* DashboardTemplateTests.swift in Sources */,
 				145DC707D755B1C800A818E0 /* DriveVideoFeatureTests.swift in Sources */,
 				90CD28C116C9E4905866B302 /* EMUProtocolTests.swift in Sources */,

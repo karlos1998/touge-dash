@@ -20,11 +20,13 @@ final class CloudAccountService: ObservableObject {
     }
 
     private let urlSession: URLSession
-    private var refreshTask: Task<CloudAuthSession, Error>?
+    private let credentialStore: any CloudSessionStore
+    private var refreshTask: (token: String, id: UUID, task: Task<CloudAuthSession, Error>)?
 
-    init(urlSession: URLSession = .shared) {
+    init(urlSession: URLSession = .shared, credentialStore: any CloudSessionStore = CloudCredentialStore()) {
         self.urlSession = urlSession
-        session = CloudCredentialStore.load()
+        self.credentialStore = credentialStore
+        session = credentialStore.load()
 #if DEBUG
         serverAddress = Self.resolvedAddress(
             UserDefaults.standard.string(forKey: Defaults.serverAddress),
@@ -128,7 +130,7 @@ final class CloudAccountService: ObservableObject {
     func logout() async {
         let token = session?.refreshToken
         session = nil
-        CloudCredentialStore.clear()
+        credentialStore.clear()
         if let token {
             struct LogoutBody: Encodable { let refreshToken: String }
             _ = try? await sendWithoutAuthorization(
@@ -153,7 +155,7 @@ final class CloudAccountService: ObservableObject {
                 response: EmptyCloudResponse.self
             )
             session = nil
-            CloudCredentialStore.clear()
+            credentialStore.clear()
             return true
         } catch {
             lastError = error.localizedDescription
@@ -227,17 +229,23 @@ final class CloudAccountService: ObservableObject {
         body: Data?,
         response: Response.Type
     ) async throws -> Response {
-        if let expiresAt = session?.accessTokenExpiresAt,
-           expiresAt <= Date().addingTimeInterval(30) {
+        guard let original = session else { throw CloudAPIError.unauthorized }
+        if original.accessTokenExpiresAt <= Date().addingTimeInterval(30) {
             try await refreshSession()
         }
-        guard let token = session?.accessToken else { throw CloudAPIError.unauthorized }
+        guard let current = session, current.account.id == original.account.id else {
+            throw CloudAPIError.unauthorized
+        }
+        let token = current.accessToken
         do {
             return try await perform(endpoint: endpoint, method: method, body: body, bearer: token, response: response)
         } catch CloudAPIError.unauthorized {
-            try await refreshSession()
-            guard let refreshed = session?.accessToken else { throw CloudAPIError.unauthorized }
-            return try await perform(endpoint: endpoint, method: method, body: body, bearer: refreshed, response: response)
+            guard session?.account.id == original.account.id else { throw CloudAPIError.unauthorized }
+            if session?.accessToken == token { try await refreshSession() }
+            guard let refreshed = session, refreshed.account.id == original.account.id else {
+                throw CloudAPIError.unauthorized
+            }
+            return try await perform(endpoint: endpoint, method: method, body: body, bearer: refreshed.accessToken, response: response)
         }
     }
 
@@ -245,13 +253,11 @@ final class CloudAccountService: ObservableObject {
         guard let refreshToken = session?.refreshToken else { throw CloudAPIError.unauthorized }
         struct RefreshBody: Encodable { let refreshToken: String }
 
-        let pendingRefresh: Task<CloudAuthSession, Error>
-        let ownsRefresh: Bool
-        if let refreshTask {
-            pendingRefresh = refreshTask
-            ownsRefresh = false
+        let pending: (token: String, id: UUID, task: Task<CloudAuthSession, Error>)
+        if let refreshTask, refreshTask.token == refreshToken {
+            pending = refreshTask
         } else {
-            pendingRefresh = Task { [weak self] in
+            let task = Task { [weak self] in
                 guard let self else { throw CloudAPIError.unauthorized }
                 return try await self.sendWithoutAuthorization(
                     endpoint: "/api/v1/auth/refresh",
@@ -260,27 +266,21 @@ final class CloudAccountService: ObservableObject {
                     response: CloudAuthSession.self
                 )
             }
-            refreshTask = pendingRefresh
-            ownsRefresh = true
+            pending = (refreshToken, UUID(), task)
+            refreshTask = pending
         }
+        defer { if refreshTask?.id == pending.id { refreshTask = nil } }
 
         do {
-            let refreshed = try await pendingRefresh.value
-            if ownsRefresh { refreshTask = nil }
-
-            // A concurrent waiter may already have stored this rotated session.
+            let refreshed = try await pending.task.value
             guard session?.refreshToken == refreshToken else { return }
-            try CloudCredentialStore.save(refreshed)
-            session = refreshed
-        } catch {
-            if ownsRefresh { refreshTask = nil }
-
-            // Never erase a newer session established while this request was in flight.
+            try accept(refreshed)
+        } catch CloudAPIError.sessionRejected {
             if session?.refreshToken == refreshToken {
                 session = nil
-                CloudCredentialStore.clear()
+                credentialStore.clear()
             }
-            throw CloudAPIError.unauthorized
+            throw CloudAPIError.sessionRejected
         }
     }
 
@@ -305,9 +305,15 @@ final class CloudAccountService: ObservableObject {
 
         let (data, urlResponse) = try await urlSession.data(for: request)
         guard let http = urlResponse as? HTTPURLResponse else { throw CloudAPIError.invalidResponse }
-        if http.statusCode == 401 { throw CloudAPIError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {
             let payload = try? JSONDecoder.tougeDashCloud().decode(CloudAPIErrorPayload.self, from: data)
+            if http.statusCode == 401 {
+                if endpoint == "/api/v1/auth/refresh",
+                   ["invalid_refresh_token", "account_disabled"].contains(payload?.code ?? "") {
+                    throw CloudAPIError.sessionRejected
+                }
+                if bearer != nil { throw CloudAPIError.unauthorized }
+            }
             throw CloudAPIError.server(
                 status: http.statusCode,
                 message: payload?.message ?? String(format: localized("Błąd serwera (%d)."), http.statusCode)
@@ -329,7 +335,7 @@ final class CloudAccountService: ObservableObject {
     }
 
     private func accept(_ authenticated: CloudAuthSession) throws {
-        try CloudCredentialStore.save(authenticated)
+        try credentialStore.save(authenticated)
         session = authenticated
     }
 }

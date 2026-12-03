@@ -305,6 +305,7 @@ enum CloudAPIError: LocalizedError {
     case invalidResponse
     case localHistoryIncomplete
     case unauthorized
+    case sessionRejected
     case server(status: Int, message: String)
 
     var errorDescription: String? {
@@ -313,7 +314,7 @@ enum CloudAPIError: LocalizedError {
         case .invalidResponse: localized("Serwer zwrócił nieprawidłową odpowiedź.")
         case .localHistoryIncomplete:
             localized("Nie udało się odczytać wszystkich lokalnych próbek. Synchronizacja spróbuje ponownie.")
-        case .unauthorized: localized("Sesja wygasła. Zaloguj się ponownie.")
+        case .unauthorized, .sessionRejected: localized("Sesja wygasła. Zaloguj się ponownie.")
         case .server(let status, let message):
             Locale.current.language.languageCode?.identifier == "pl"
                 ? message

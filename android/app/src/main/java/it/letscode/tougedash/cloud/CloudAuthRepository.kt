@@ -26,16 +26,23 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.Instant
 
 @Serializable data class CloudAccount(val id: String, val email: String, val displayName: String)
 @Serializable data class CloudAuthSession(val accessToken: String, val accessTokenExpiresAt: String, val refreshToken: String, val account: CloudAccount)
 
-class CloudAuthRepository(private val context: Context, private val json: Json) {
+class CloudAuthRepository internal constructor(
+    private val context: Context,
+    private val json: Json,
+    private val apiBaseUrl: String = BuildConfig.API_BASE_URL,
+    private val preferencesName: String = "touge-cloud"
+) {
     private val client = OkHttpClient.Builder().retryOnConnectionFailure(true).build()
     private val refreshMutex = Mutex()
+    private val sessionLock = Any()
     private val preferences by lazy {
         val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        EncryptedSharedPreferences.create(context, "touge-cloud", key, EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        EncryptedSharedPreferences.create(context, preferencesName, key, EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
     }
     private val mutableSession = MutableStateFlow(load())
     val session = mutableSession.asStateFlow()
@@ -81,15 +88,17 @@ class CloudAuthRepository(private val context: Context, private val json: Json) 
     }
 
     suspend fun request(path: String, method: String = "GET", body: JsonElement? = null, authorized: Boolean = true): JsonElement = withContext(Dispatchers.IO) {
-        var response = execute(path, method, body, if (authorized) mutableSession.value?.accessToken else null)
-        if (authorized && response.first == 401) {
-            refresh()
-            response = execute(path, method, body, mutableSession.value?.accessToken)
+        val original = if (authorized) mutableSession.value ?: error("Session expired") else null
+        val current = original?.let { session ->
+            val expiresAt = runCatching { Instant.parse(session.accessTokenExpiresAt) }.getOrNull()
+            if (expiresAt != null && expiresAt.isAfter(Instant.now().plusSeconds(30))) session else refresh(session)
         }
-        if (response.first !in 200..299) {
-            val message = runCatching { json.parseToJsonElement(response.second).jsonObject["message"]?.jsonPrimitive?.content }.getOrNull()
-            error(message ?: "Server error ${response.first}")
+        var response = execute(path, method, body, current?.accessToken)
+        if (current != null && current == original && response.first == 401) {
+            val refreshed = refresh(current)
+            response = execute(path, method, body, refreshed.accessToken)
         }
+        if (response.first !in 200..299) throw responseError(response)
         if (response.second.isBlank()) buildJsonObject { } else json.parseToJsonElement(response.second)
     }
 
@@ -105,16 +114,39 @@ class CloudAuthRepository(private val context: Context, private val json: Json) 
         }.onFailure { mutableError.value = it.message }.getOrDefault(false).also { mutableWorking.value = false }
     }
 
-    private suspend fun refresh() = refreshMutex.withLock {
-        val token = mutableSession.value?.refreshToken ?: error("Session expired")
-        val response = withContext(Dispatchers.IO) { execute("/api/v1/auth/refresh", "POST", buildJsonObject { put("refreshToken", token) }, null) }
-        if (response.first !in 200..299) { clear(); error("Session expired") }
-        accept(json.decodeFromString(response.second))
+    private suspend fun refresh(original: CloudAuthSession): CloudAuthSession = refreshMutex.withLock {
+        val current = mutableSession.value ?: error("Session expired")
+        if (current.account.id != original.account.id) error("Session changed")
+        if (current.accessToken != original.accessToken) return@withLock current
+        val token = current.refreshToken
+        val response = execute("/api/v1/auth/refresh", "POST", buildJsonObject { put("refreshToken", token) }, null)
+        if (response.first !in 200..299) {
+            val failure = responseError(response)
+            if (failure.status == 401 && failure.code in setOf("invalid_refresh_token", "account_disabled")) {
+                synchronized(sessionLock) {
+                    if (mutableSession.value == current) clear()
+                }
+            }
+            throw failure
+        }
+        val refreshed = json.decodeFromString<CloudAuthSession>(response.second)
+        synchronized(sessionLock) {
+            if (mutableSession.value != current) error("Session changed")
+            accept(refreshed)
+        }
+        refreshed
+    }
+
+    private fun responseError(response: Pair<Int, String>): CloudRequestError {
+        val (status, body) = response
+        val payload = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+        fun field(name: String) = runCatching { payload?.get(name)?.jsonPrimitive?.content }.getOrNull()
+        return CloudRequestError(status, field("code"), field("message") ?: "Server error $status")
     }
 
     private fun execute(path: String, method: String, body: JsonElement?, token: String?): Pair<Int, String> {
         val payload = body?.toString()?.toRequestBody("application/json".toMediaType())
-        val request = Request.Builder().url(BuildConfig.API_BASE_URL.trimEnd('/') + path)
+        val request = Request.Builder().url(apiBaseUrl.trimEnd('/') + path)
             .method(method, if (method == "GET" || method == "DELETE" && body == null) null else payload ?: ByteArray(0).toRequestBody())
             .header("Accept", "application/json")
             .apply { if (token != null) header("Authorization", "Bearer $token") }
@@ -122,12 +154,21 @@ class CloudAuthRepository(private val context: Context, private val json: Json) 
         return client.newCall(request).execute().use { it.code to (it.body?.string().orEmpty()) }
     }
 
-    private fun accept(value: CloudAuthSession) { mutableSession.value = value; preferences.edit().putString(SESSION, json.encodeToString(value)).apply() }
+    private fun accept(value: CloudAuthSession) = synchronized(sessionLock) {
+        preferences.edit().putString(SESSION, json.encodeToString(value)).apply()
+        mutableSession.value = value
+    }
     private fun load(): CloudAuthSession? = runCatching {
         val raw = preferences.getString(SESSION, null) ?: return@runCatching null
         json.decodeFromString<CloudAuthSession>(raw)
     }.getOrNull()
-    private fun clear() { mutableSession.value = null; preferences.edit().remove(SESSION).apply() }
+    private fun clear() = synchronized(sessionLock) {
+        preferences.edit().remove(SESSION).apply()
+        mutableSession.value = null
+    }
+
+    private class CloudRequestError(val status: Int, val code: String?, message: String) : IllegalStateException(message)
+
     private fun error(message: String): Nothing { throw IllegalStateException(message) }
     companion object { private const val SESSION = "session" }
 }
