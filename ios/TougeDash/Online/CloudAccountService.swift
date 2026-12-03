@@ -115,16 +115,17 @@ final class CloudAccountService: ObservableObject {
     }
 
     func logout() async {
-        let token = session?.refreshToken
+        let current = session
         session = nil
         credentialStore.clear()
-        if let token {
+        if let current {
             struct LogoutBody: Encodable { let refreshToken: String }
             _ = try? await sendWithoutAuthorization(
                 endpoint: "/api/v1/auth/logout",
                 method: "POST",
-                body: LogoutBody(refreshToken: token),
-                response: EmptyCloudResponse.self
+                body: LogoutBody(refreshToken: current.refreshToken),
+                response: EmptyCloudResponse.self,
+                requestID: current.refreshRequestID
             )
         }
     }
@@ -204,10 +205,11 @@ final class CloudAccountService: ObservableObject {
         endpoint: String,
         method: String,
         body: Body,
-        response: Response.Type
+        response: Response.Type,
+        requestID: UUID? = nil
     ) async throws -> Response {
         let data = try JSONEncoder.tougeDashCloud().encode(body)
-        return try await perform(endpoint: endpoint, method: method, body: data, bearer: nil, response: response)
+        return try await perform(endpoint: endpoint, method: method, body: data, bearer: nil, response: response, requestID: requestID)
     }
 
     private func sendAuthorized<Response: Decodable>(
@@ -228,7 +230,9 @@ final class CloudAccountService: ObservableObject {
             return try await perform(endpoint: endpoint, method: method, body: body, bearer: token, response: response)
         } catch CloudAPIError.unauthorized {
             guard session?.account.id == original.account.id else { throw CloudAPIError.unauthorized }
-            if session?.accessToken == token { try await refreshSession() }
+            if session?.accessToken == token, session?.refreshToken == current.refreshToken {
+                try await refreshSession()
+            }
             guard let refreshed = session, refreshed.account.id == original.account.id else {
                 throw CloudAPIError.unauthorized
             }
@@ -237,7 +241,13 @@ final class CloudAccountService: ObservableObject {
     }
 
     private func refreshSession() async throws {
-        guard let refreshToken = session?.refreshToken else { throw CloudAPIError.unauthorized }
+        guard var current = session else { throw CloudAPIError.unauthorized }
+        let refreshToken = current.refreshToken
+        let requestID = current.refreshRequestID ?? UUID()
+        if current.refreshRequestID == nil {
+            current.refreshRequestID = requestID
+            try accept(current)
+        }
         struct RefreshBody: Encodable { let refreshToken: String }
 
         let pending: (token: String, id: UUID, task: Task<CloudAuthSession, Error>)
@@ -250,7 +260,8 @@ final class CloudAccountService: ObservableObject {
                     endpoint: "/api/v1/auth/refresh",
                     method: "POST",
                     body: RefreshBody(refreshToken: refreshToken),
-                    response: CloudAuthSession.self
+                    response: CloudAuthSession.self,
+                    requestID: requestID
                 )
             }
             pending = (refreshToken, UUID(), task)
@@ -276,7 +287,8 @@ final class CloudAccountService: ObservableObject {
         method: String,
         body: Data?,
         bearer: String?,
-        response: Response.Type
+        response: Response.Type,
+        requestID: UUID? = nil
     ) async throws -> Response {
         guard let baseURL = normalizedBaseURL(),
               let url = URL(string: endpoint, relativeTo: baseURL)?.absoluteURL else {
@@ -289,6 +301,7 @@ final class CloudAccountService: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        if let requestID { request.setValue(requestID.uuidString, forHTTPHeaderField: "Idempotency-Key") }
 
         let (data, urlResponse) = try await urlSession.data(for: request)
         guard let http = urlResponse as? HTTPURLResponse else { throw CloudAPIError.invalidResponse }

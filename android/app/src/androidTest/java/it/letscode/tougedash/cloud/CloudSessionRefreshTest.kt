@@ -9,6 +9,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,24 +32,32 @@ class CloudSessionRefreshTest {
             MockWebServer().use { server ->
                 val baseUrl = server.url("/").toString().replace("localhost", "127.0.0.1")
                 fun repository() = CloudAuthRepository(context, Json, baseUrl, preferenceName)
-                val auth = repository()
+                var auth = repository()
                 server.enqueue(MockResponse().setBody(Json.encodeToString(original)))
                 assertTrue(auth.login("driver@example.test", "secret", "test-token"))
                 assertEquals("/api/v1/auth/login", server.takeRequest().path)
 
+                var retryKey: String? = null
                 for ((status, body) in listOf(503 to "{}", 401 to "{}", 200 to "{}")) {
                     server.enqueue(MockResponse().setResponseCode(status).setBody(body))
                     assertTrue(runCatching { auth.request("/api/v1/me") }.isFailure)
-                    assertEquals("/api/v1/auth/refresh", server.takeRequest().path)
-                    assertEquals(original, auth.session.value)
-                    assertEquals(original, repository().session.value)
+                    val request = server.takeRequest()
+                    assertEquals("/api/v1/auth/refresh", request.path)
+                    retryKey = retryKey ?: request.getHeader("Idempotency-Key")
+                    assertNotNull(retryKey)
+                    assertEquals(retryKey, request.getHeader("Idempotency-Key"))
+                    assertEquals(original.copy(refreshRequestId = retryKey), auth.session.value)
+                    auth = repository()
+                    assertEquals(original.copy(refreshRequestId = retryKey), auth.session.value)
                 }
 
                 val refreshed = original.copy(accessToken = "renewed", accessTokenExpiresAt = "2099-01-01T00:00:00Z", refreshToken = "rotated")
                 server.enqueue(MockResponse().setBody(Json.encodeToString(refreshed)))
                 server.enqueue(MockResponse().setBody("{}"))
                 auth.request("/api/v1/me")
-                assertEquals("/api/v1/auth/refresh", server.takeRequest().path)
+                val retry = server.takeRequest()
+                assertEquals("/api/v1/auth/refresh", retry.path)
+                assertEquals(retryKey, retry.getHeader("Idempotency-Key"))
                 assertEquals("Bearer renewed", server.takeRequest().getHeader("Authorization"))
                 assertEquals(refreshed, repository().session.value)
 

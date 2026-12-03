@@ -14,8 +14,10 @@ final class CloudSessionRefreshTests: XCTestCase {
             } catch CloudAPIError.sessionRejected {
                 XCTFail("Temporary refresh failure rejected the session for \(host)")
             } catch {
-                XCTAssertEqual(service.session, original, host)
-                XCTAssertEqual(credentials.load(), original, host)
+                let saved = try XCTUnwrap(credentials.load())
+                XCTAssertEqual(saved.refreshToken, original.refreshToken, host)
+                XCTAssertNotNil(saved.refreshRequestID, host)
+                XCTAssertEqual(service.session, saved, host)
             }
         }
     }
@@ -32,9 +34,30 @@ final class CloudSessionRefreshTests: XCTestCase {
         }
     }
 
-    private func makeService(host: String) throws -> (CloudAccountService, TestCredentials, CloudAuthSession) {
-        let credentials = TestCredentials()
-        let original = CloudAuthSession(
+    func testRetryAfterRestartReusesThePersistedRequestKey() async throws {
+        let (service, credentials, _) = try makeService(host: "offline.test")
+        do {
+            let _: EmptyCloudResponse = try await service.get(endpoint: "/api/v1/me")
+            XCTFail("Expected a connection failure")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .notConnectedToInternet)
+        }
+        let saved = try XCTUnwrap(credentials.load())
+        let requestID = try XCTUnwrap(saved.refreshRequestID)
+        let (reopened, _, _) = try makeService(host: "\(requestID.uuidString.lowercased()).retry.test", credentials: credentials)
+        do {
+            let _: EmptyCloudResponse = try await reopened.get(endpoint: "/api/v1/me")
+            XCTFail("The mock API reports a temporary error with the correct retry key")
+        } catch CloudAPIError.server(let status, _) {
+            XCTAssertEqual(status, 503)
+        }
+        XCTAssertEqual(credentials.load(), saved)
+    }
+
+    private func makeService(
+        host: String, credentials: TestCredentials = TestCredentials()
+    ) throws -> (CloudAccountService, TestCredentials, CloudAuthSession) {
+        let original = credentials.load() ?? CloudAuthSession(
             accessToken: "expired", accessTokenExpiresAt: Date(timeIntervalSince1970: 0), refreshToken: "refresh",
             account: CloudAccount(id: UUID(), email: "driver@example.test", displayName: "Driver")
         )
@@ -72,6 +95,9 @@ private final class RefreshURLProtocol: URLProtocol, @unchecked Sendable {
         case "unavailable.test": (503, "{}")
         case "gateway.test": (401, "{}")
         case "malformed.test": (200, "{}")
+        case let host? where host.hasSuffix(".retry.test") &&
+            host.components(separatedBy: ".").first == request.value(forHTTPHeaderField: "Idempotency-Key")?.lowercased():
+            (503, "{}")
         default: (401, #"{"code":"invalid_refresh_token"}"#)
         }
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!

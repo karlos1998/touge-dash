@@ -27,9 +27,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
+import java.util.UUID
 
 @Serializable data class CloudAccount(val id: String, val email: String, val displayName: String)
-@Serializable data class CloudAuthSession(val accessToken: String, val accessTokenExpiresAt: String, val refreshToken: String, val account: CloudAccount)
+@Serializable data class CloudAuthSession(
+    val accessToken: String,
+    val accessTokenExpiresAt: String,
+    val refreshToken: String,
+    val account: CloudAccount,
+    val refreshRequestId: String? = null
+)
 
 class CloudAuthRepository internal constructor(
     private val context: Context,
@@ -67,9 +74,15 @@ class CloudAuthRepository internal constructor(
     }
 
     suspend fun logout() {
-        val refresh = mutableSession.value?.refreshToken
-        clear()
-        if (refresh != null) runCatching { request("/api/v1/auth/logout", "POST", buildJsonObject { put("refreshToken", refresh) }, authorized = false) }
+        val current = synchronized(sessionLock) {
+            mutableSession.value.also { clear() }
+        }
+        if (current != null) runCatching {
+            withContext(Dispatchers.IO) {
+                execute("/api/v1/auth/logout", "POST", buildJsonObject { put("refreshToken", current.refreshToken) },
+                    null, current.refreshRequestId)
+            }
+        }
     }
 
     suspend fun deleteAccount(): Boolean {
@@ -113,11 +126,16 @@ class CloudAuthRepository internal constructor(
     }
 
     private suspend fun refresh(original: CloudAuthSession): CloudAuthSession = refreshMutex.withLock {
-        val current = mutableSession.value ?: error("Session expired")
-        if (current.account.id != original.account.id) error("Session changed")
-        if (current.accessToken != original.accessToken) return@withLock current
+        val current = synchronized(sessionLock) {
+            val latest = mutableSession.value ?: error("Session expired")
+            if (latest.account.id != original.account.id) error("Session changed")
+            if (latest.refreshToken != original.refreshToken || latest.accessToken != original.accessToken) return@withLock latest
+            if (latest.refreshRequestId != null) latest
+            else latest.copy(refreshRequestId = UUID.randomUUID().toString()).also { accept(it, durable = true) }
+        }
         val token = current.refreshToken
-        val response = execute("/api/v1/auth/refresh", "POST", buildJsonObject { put("refreshToken", token) }, null)
+        val response = execute("/api/v1/auth/refresh", "POST", buildJsonObject { put("refreshToken", token) },
+            null, current.refreshRequestId)
         if (response.first !in 200..299) {
             val failure = responseError(response)
             if (failure.status == 401 && failure.code in setOf("invalid_refresh_token", "account_disabled")) {
@@ -142,18 +160,22 @@ class CloudAuthRepository internal constructor(
         return CloudRequestError(status, field("code"), field("message") ?: "Server error $status")
     }
 
-    private fun execute(path: String, method: String, body: JsonElement?, token: String?): Pair<Int, String> {
+    private fun execute(path: String, method: String, body: JsonElement?, token: String?, requestId: String? = null): Pair<Int, String> {
         val payload = body?.toString()?.toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url(apiBaseUrl.trimEnd('/') + path)
             .method(method, if (method == "GET" || method == "DELETE" && body == null) null else payload ?: ByteArray(0).toRequestBody())
             .header("Accept", "application/json")
-            .apply { if (token != null) header("Authorization", "Bearer $token") }
+            .apply {
+                if (token != null) header("Authorization", "Bearer $token")
+                if (requestId != null) header("Idempotency-Key", requestId)
+            }
             .build()
         return client.newCall(request).execute().use { it.code to (it.body?.string().orEmpty()) }
     }
 
-    private fun accept(value: CloudAuthSession) = synchronized(sessionLock) {
-        preferences.edit().putString(SESSION, json.encodeToString(value)).apply()
+    private fun accept(value: CloudAuthSession, durable: Boolean = false) = synchronized(sessionLock) {
+        val edit = preferences.edit().putString(SESSION, json.encodeToString(value))
+        if (durable) check(edit.commit()) { "Could not save refresh attempt" } else edit.apply()
         mutableSession.value = value
     }
     private fun load(): CloudAuthSession? = runCatching {

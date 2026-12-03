@@ -11,6 +11,7 @@ struct CloudAuthSession: Codable, Equatable, Sendable {
     let accessTokenExpiresAt: Date
     let refreshToken: String
     let account: CloudAccount
+    var refreshRequestID: UUID? = nil
 }
 
 struct CloudVehicle: Codable, Equatable, Identifiable, Sendable {
