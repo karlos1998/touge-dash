@@ -30,6 +30,13 @@ enum DriveVideoTimelineSynchronization {
     }
 }
 
+struct DriveVideoEditorDraft: Codable {
+    var overlay: VideoOverlayTemplate
+    var showsOverlay: Bool
+    var rangeStart: Double
+    var rangeEnd: Double
+}
+
 struct DriveVideoTimelineAlignment: Equatable, Sendable {
     var videoStartSeconds: Double
     var telemetryStartSeconds: Double
@@ -367,6 +374,13 @@ enum DriveVideoFileStore {
     static let directoryName = "DriveVideos"
 
     static func directoryURL(fileManager: FileManager = .default) throws -> URL {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["TOUGE_DASH_LOCAL_UI_TEST"] == "1" {
+            let directory = fileManager.temporaryDirectory.appending(path: "UITestDriveVideos", directoryHint: .isDirectory)
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory
+        }
+        #endif
         let root = try fileManager.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,

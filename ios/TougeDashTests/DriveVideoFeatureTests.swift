@@ -790,6 +790,11 @@ final class DriveVideoFeatureTests: XCTestCase {
             cameraName: "Wide camera",
             hasAudio: true
         )
+        var customOverlay = VideoOverlayTemplate.racing
+        customOverlay.elements.removeAll()
+        recording.editorDraft = DriveVideoEditorDraft(
+            overlay: customOverlay, showsOverlay: false, rangeStart: 2, rangeEnd: 8
+        )
         context.insert(recording)
         try context.save()
 
@@ -798,6 +803,11 @@ final class DriveVideoFeatureTests: XCTestCase {
         XCTAssertEqual(stored.fileSizeBytes, 125_000_000)
         XCTAssertEqual(stored.pixelWidth, 1_920)
         XCTAssertEqual(stored.duration, 60)
+        XCTAssertEqual(stored.editorDraft?.overlay.elements.count, 0)
+        XCTAssertEqual(stored.editorDraft?.showsOverlay, false)
+        XCTAssertEqual(stored.editorDraft?.rangeStart, 2)
+        XCTAssertEqual(stored.editorDraft?.rangeEnd, 8)
+        XCTAssertFalse(VideoOverlayTemplate.racing.elements.isEmpty)
     }
 
     @MainActor

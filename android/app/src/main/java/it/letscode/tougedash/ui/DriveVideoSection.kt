@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -56,6 +55,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -85,7 +86,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,6 +98,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -309,12 +315,14 @@ private fun VideoAlignmentEditor(
         }
     }
     var previewReady by remember(initial.id) { mutableStateOf(false) }
+    var previewPlaying by remember(initial.id) { mutableStateOf(false) }
     var playbackError by remember(initial.id) { mutableStateOf<String?>(null) }
     val player = remember(initial.id) { ExoPlayer.Builder(context).build().apply { setMediaItem(MediaItem.fromUri(initial.localUri)); prepare(); seekTo((initial.videoTrimStartSeconds * 1000).toLong()) } }
     var position by remember { mutableLongStateOf((initial.videoTrimStartSeconds * 1000).toLong()) }
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onRenderedFirstFrame() { previewReady = true }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { previewPlaying = isPlaying }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) { playbackError = error.localizedMessage }
         }
         player.addListener(listener)
@@ -323,16 +331,34 @@ private fun VideoAlignmentEditor(
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition
-            val rangeStartMs = (value.videoTrimStartSeconds * 1000).toLong()
             val rangeEndMs = ((value.videoTrimStartSeconds + value.exportDurationSeconds) * 1000).toLong()
-            if (position > rangeEndMs + 50) {
+            if (player.isPlaying && position >= rangeEndMs) {
                 player.pause()
-                player.seekTo(rangeStartMs)
-                position = rangeStartMs
+                player.seekTo(rangeEndMs)
+                position = rangeEndMs
             }
             delay(if (player.isPlaying) 33 else 80)
         }
     }
+    fun scrub(seconds: Double) {
+        val start = value.videoTrimStartSeconds
+        val end = start + value.exportDurationSeconds
+        val target = (seconds.coerceIn(start, end) * 1000).toLong()
+        player.pause()
+        player.seekTo(target)
+        position = target
+    }
+
+    fun updateStart(seconds: Double) {
+        value = VideoTimeline.from(value).trimStart(seconds).applyTo(value)
+        scrub(value.videoTrimStartSeconds)
+    }
+
+    fun updateEnd(seconds: Double) {
+        value = VideoTimeline.from(value).trimEnd(seconds, value.durationSeconds, driveDuration).applyTo(value)
+        scrub(value.videoTrimStartSeconds + value.exportDurationSeconds)
+    }
+
     val telemetrySecond = value.telemetryTrimStartSeconds + (position / 1000.0 - value.videoTrimStartSeconds).coerceAtLeast(0.0)
     val first = session.startedAt
     val previewRecordedAt = (first + telemetrySecond * 1000).toLong()
@@ -388,7 +414,7 @@ private fun VideoAlignmentEditor(
             IconButton(
                 onClick = { widgetMenuOpen = true },
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(48.dp)
                     .background(Color.Black.copy(alpha = .62f), androidx.compose.foundation.shape.CircleShape)
                     .border(1.dp, TougeCyan.copy(alpha = .82f), androidx.compose.foundation.shape.CircleShape)
             ) {
@@ -398,6 +424,20 @@ private fun VideoAlignmentEditor(
                 expanded = widgetMenuOpen,
                 onDismissRequest = { widgetMenuOpen = false }
             ) {
+                listOf(TelemetryMetric.SPEED to appText("Speed", "Prędkość"),
+                    TelemetryMetric.RPM to appText("Engine speed", "Obroty silnika")).forEach { (metric, label) ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = {
+                        val widget = VideoOverlayElement(
+                            metric = metric,
+                            kind = OverlayElementKind.GAUGE,
+                            scale = OverlayElementScale.SMALL,
+                            landscapePosition = OverlayPosition(if (metric == TelemetryMetric.SPEED) .36f else .64f, .50f)
+                        )
+                        overlayDefinition = overlayDefinition.copy(elements = overlayDefinition.elements + widget)
+                        selectedElementId = widget.id
+                        widgetMenuOpen = false
+                    })
+                }
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(appText("Telemetry date and time", "Data i czas telemetrii")) },
                     onClick = {
@@ -431,20 +471,6 @@ private fun VideoAlignmentEditor(
                 }
             }
         }
-        IconButton(
-            onClick = {
-                if (player.isPlaying) player.pause()
-                else {
-                    if (position / 1000.0 !in value.videoTrimStartSeconds..(value.videoTrimStartSeconds + value.exportDurationSeconds)) {
-                        player.seekTo((value.videoTrimStartSeconds * 1000).toLong())
-                    }
-                    player.play()
-                }
-            },
-            modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .45f), RoundedCornerShape(30.dp))
-        ) {
-            Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White)
-        }
     }
     val controls: @Composable () -> Unit = {
         Column(
@@ -456,6 +482,7 @@ private fun VideoAlignmentEditor(
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Text(
                     "${videoDuration(value.videoTrimStartSeconds)} – ${videoDuration(value.videoTrimStartSeconds + value.exportDurationSeconds)}",
+                    modifier = Modifier.testTag("video-trim-range"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
@@ -472,7 +499,7 @@ private fun VideoAlignmentEditor(
                         else {
                             val startMs = (value.videoTrimStartSeconds * 1000).toLong()
                             val endMs = ((value.videoTrimStartSeconds + value.exportDurationSeconds) * 1000).toLong()
-                            if (position !in startMs..endMs) {
+                            if (position < startMs || position >= endMs - 50) {
                                 player.seekTo(startMs)
                                 position = startMs
                             }
@@ -481,49 +508,75 @@ private fun VideoAlignmentEditor(
                     },
                     modifier = Modifier.size(54.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), RoundedCornerShape(11.dp))
                 ) {
-                    Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null)
+                    Icon(
+                        if (previewPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        if (previewPlaying) appText("Pause", "Pauza") else appText("Play selected clip", "Odtwórz wybrany fragment")
+                    )
                 }
                 VideoTrimRangeSelector(
                     totalDuration = value.durationSeconds,
                     start = value.videoTrimStartSeconds,
                     end = value.videoTrimStartSeconds + value.exportDurationSeconds,
                     cursor = position / 1000.0,
-                    speedValues = emptyList(),
                     thumbnails = thumbnails,
-                    startChanged = { requested ->
-                        value = VideoTimeline.from(value).trimStart(requested).applyTo(value)
-                        val newStart = value.videoTrimStartSeconds
-                        player.pause()
-                        val target = (newStart * 1000).toLong()
-                        player.seekTo(target)
-                        position = target
-                    },
-                    endChanged = { requested ->
-                        value = VideoTimeline.from(value).trimEnd(requested, value.durationSeconds, driveDuration).applyTo(value)
-                        val newEnd = value.videoTrimStartSeconds + value.exportDurationSeconds
-                        player.pause()
-                        val target = (newEnd * 1000).toLong()
-                        player.seekTo(target)
-                        position = target
-                    },
-                    cursorChanged = { requested ->
-                        val target = (requested.coerceIn(value.videoTrimStartSeconds, value.videoTrimStartSeconds + value.exportDurationSeconds) * 1000).toLong()
-                        player.pause()
-                        player.seekTo(target)
-                        position = target
-                    },
-                    modifier = Modifier.weight(1f).height(76.dp)
+                    startChanged = ::updateStart,
+                    endChanged = ::updateEnd,
+                    cursorChanged = ::scrub,
+                    modifier = Modifier.weight(1f).height(76.dp).testTag("video-trim-track")
                 )
+            }
+            val cursor = position / 1_000.0
+            val start = value.videoTrimStartSeconds
+            val end = start + value.exportDurationSeconds
+            val minimum = minOf(1.0, value.durationSeconds)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { updateStart(cursor.coerceAtMost(end - minimum)) },
+                    enabled = cursor > start && value.exportDurationSeconds > minimum,
+                    modifier = Modifier.testTag("video-mark-start")
+                ) { Text(appText("Start here", "Początek tutaj")) }
+                TextButton(
+                    onClick = { updateEnd(cursor.coerceAtLeast(start + minimum)) },
+                    enabled = cursor < end && value.exportDurationSeconds > minimum,
+                    modifier = Modifier.testTag("video-mark-end")
+                ) { Text(appText("End here", "Koniec tutaj")) }
+                IconButton(
+                    onClick = {
+                        value = VideoTimeline.from(value).fullOverlap(value.durationSeconds, driveDuration).applyTo(value)
+                        scrub(value.videoTrimStartSeconds)
+                    },
+                    modifier = Modifier.testTag("video-reset-trim")
+                ) { Icon(Icons.Default.Refresh, appText("Reset trim", "Resetuj przycięcie")) }
             }
             Text(
                 appText(
-                    "Drag the yellow handles to trim. Drag the white line to inspect the selected clip.",
-                    "Przeciągnij żółte uchwyty, aby przyciąć film. Białą kreską szybko przejrzysz wybrany fragment."
+                    "Drag the handles or select a frame and mark the start or end.",
+                    "Przeciągnij uchwyty lub wskaż klatkę i ustaw początek albo koniec."
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 14.dp)
             )
+
+            if (addsOverlay) overlayDefinition.elements.firstOrNull { it.id == selectedElementId }?.let { widget ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(widgetKindName(widget.kind), fontWeight = FontWeight.SemiBold)
+                        Text(appText("Widget size", "Rozmiar widgetu"), fontSize = 12.sp)
+                    }
+                    IconButton(onClick = {
+                        overlayDefinition = overlayDefinition.copy(elements = overlayDefinition.elements.map {
+                            if (it.id == widget.id) it.resized((widget.sizeMultiplier - .1f) / widget.sizeMultiplier) else it
+                        })
+                    }) { Icon(Icons.Default.Remove, appText("Shrink widget", "Zmniejsz widget")) }
+                    Text("${kotlin.math.round(widget.sizeMultiplier * 100).toInt()}%", Modifier.testTag("video-widget-scale"))
+                    IconButton(onClick = {
+                        overlayDefinition = overlayDefinition.copy(elements = overlayDefinition.elements.map {
+                            if (it.id == widget.id) it.resized((widget.sizeMultiplier + .1f) / widget.sizeMultiplier) else it
+                        })
+                    }) { Icon(Icons.Default.Add, appText("Enlarge widget", "Powiększ widget")) }
+                }
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .045f))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -689,10 +742,13 @@ private fun VideoAlignmentEditor(
                         Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) { controls() }
                     }
                 } else {
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                         val aspect = initial.pixelWidth.coerceAtLeast(1).toFloat() / initial.pixelHeight.coerceAtLeast(1)
-                        stage(Modifier.fillMaxWidth().aspectRatio(aspect).heightIn(max = 560.dp))
-                        controls()
+                        val previewHeight = minOf(maxWidth / aspect, maxHeight * .42f, 350.dp)
+                        Column(Modifier.fillMaxSize()) {
+                            stage(Modifier.fillMaxWidth().height(previewHeight))
+                            Box(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) { controls() }
+                        }
                     }
                 }
                 Row(
@@ -767,7 +823,6 @@ private fun VideoTrimRangeSelector(
     start: Double,
     end: Double,
     cursor: Double,
-    speedValues: List<Double>,
     startChanged: (Double) -> Unit,
     endChanged: (Double) -> Unit,
     cursorChanged: (Double) -> Unit,
@@ -781,51 +836,58 @@ private fun VideoTrimRangeSelector(
     val currentCursorChanged by rememberUpdatedState(cursorChanged)
     val density = LocalDensity.current
     val handleWidthPx = with(density) { 24.dp.toPx() }
-    val minimumDuration = minOf(1.0, totalDuration.coerceAtLeast(.1))
+    val minimumDuration = minOf(1.0, totalDuration.coerceAtLeast(0.0))
     val safeTotal = totalDuration.coerceAtLeast(.1)
-    var trackSize by remember { mutableStateOf(IntSize.Zero) }
+    val scrubberLabel = appText("Preview position", "Podgląd fragmentu")
+    val gripRangePx = with(density) { 24.dp.toPx() }
 
     Canvas(
         modifier
             .background(Color.Black, RoundedCornerShape(10.dp))
-            .onSizeChanged { trackSize = it }
+            .semantics {
+                contentDescription = scrubberLabel
+                stateDescription = videoDuration(cursor)
+                progressBarRangeInfo = ProgressBarRangeInfo(cursor.coerceIn(start, end).toFloat(), start.toFloat()..end.toFloat())
+                setProgress {
+                    cursorChanged(it.toDouble())
+                    true
+                }
+            }
             .pointerInput(safeTotal) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val width = trackSize.width.coerceAtLeast(1).toFloat()
-                    val startX = (currentStart / safeTotal * width).toFloat()
-                    val endX = (currentEnd / safeTotal * width).toFloat()
+                    val width = size.width.coerceAtLeast(1).toFloat()
+                    val initialStart = currentStart
+                    val initialEnd = currentEnd
+                    val startDistance = abs(down.position.x - (initialStart / safeTotal * width))
+                    val endDistance = abs(down.position.x - (initialEnd / safeTotal * width))
                     val target = when {
-                        abs(down.position.x - startX) <= handleWidthPx -> VideoTrimDragTarget.START
-                        abs(down.position.x - endX) <= handleWidthPx -> VideoTrimDragTarget.END
+                        startDistance <= gripRangePx && startDistance <= endDistance -> VideoTrimDragTarget.START
+                        endDistance <= gripRangePx -> VideoTrimDragTarget.END
                         else -> VideoTrimDragTarget.CURSOR
                     }
 
                     fun update(x: Float) {
-                        val seconds = (x.coerceIn(0f, width) / width * safeTotal).toDouble()
+                        val seconds = x.coerceIn(0f, width) / width * safeTotal
+                        val delta = (x - down.position.x) / width * safeTotal
                         when (target) {
                             VideoTrimDragTarget.START -> currentStartChanged(
-                                seconds.coerceIn(0.0, (currentEnd - minimumDuration).coerceAtLeast(0.0))
+                                (initialStart + delta).coerceIn(0.0, (initialEnd - minimumDuration).coerceAtLeast(0.0))
                             )
                             VideoTrimDragTarget.END -> currentEndChanged(
-                                seconds.coerceIn(currentStart + minimumDuration, safeTotal)
+                                (initialEnd + delta).coerceIn(minOf(initialStart + minimumDuration, safeTotal), safeTotal)
                             )
-                            VideoTrimDragTarget.CURSOR -> currentCursorChanged(
-                                seconds.coerceIn(currentStart, currentEnd)
-                            )
+                            VideoTrimDragTarget.CURSOR -> currentCursorChanged(seconds.coerceIn(currentStart, currentEnd))
                         }
                     }
 
-                    update(down.position.x)
+                    if (target == VideoTrimDragTarget.CURSOR) update(down.position.x)
                     down.consume()
-                    var pressed = true
-                    while (pressed) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: break
-                        update(change.position.x)
+                    do {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.position != change.previousPosition) update(change.position.x)
                         change.consume()
-                        pressed = event.changes.any { it.pressed }
-                    }
+                    } while (change.pressed)
                 }
             }
     ) {
@@ -840,17 +902,6 @@ private fun VideoTrimRangeSelector(
             val right = width * (index + 1) / thumbnails.size
             drawContext.canvas.nativeCanvas.drawBitmap(thumbnail, null, android.graphics.RectF(left, 0f, right, size.height), null)
         }
-        if (speedValues.size > 1) {
-            val maximum = speedValues.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-            val path = Path()
-            speedValues.forEachIndexed { index, value ->
-                val x = width * index / (speedValues.size - 1).toFloat()
-                val y = size.height * (1f - (value / maximum).toFloat().coerceIn(0f, 1f))
-                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, TougeMint.copy(alpha = .72f), style = Stroke(width = 2.dp.toPx()))
-        }
-
         drawRect(Color.Black.copy(alpha = .67f), size = Size(left, size.height))
         drawRect(
             Color.Black.copy(alpha = .67f),

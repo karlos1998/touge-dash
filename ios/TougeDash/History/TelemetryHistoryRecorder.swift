@@ -148,7 +148,10 @@ final class TelemetryHistoryRecorder: ObservableObject {
         do {
             let source = URL(fileURLWithPath: path)
             let metadata = try await DriveVideoAssetInspector.metadata(for: source)
-            let destination = try DriveVideoFileStore.newRecordingURL(fileExtension: "mp4")
+            let destination = try DriveVideoFileStore.directoryURL().appending(path: "parity-drive.mp4")
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
             try FileManager.default.copyItem(at: source, to: destination)
             let attributes = try FileManager.default.attributesOfItem(atPath: destination.path)
             context.insert(DriveVideoRecording(

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build" / "mobile-parity"
 ASSETS = ROOT / "android/app/src/androidTest/assets"
 IOS_EXPORT = "SharedVideoExportTests/testSharedFixtureExportsTrimmedVideoWithShiftedTelemetry"
+IOS_EDITOR = "VideoEditorUITests/testTrimsResizesAndReopensProject"
 ANDROID_EXPORT = "it.letscode.tougedash.video.VideoParityInstrumentedTest"
 EXPORT_TEST = "sharedFixtureExportsTrimmedVideoWithShiftedTelemetry"
 
@@ -104,6 +105,11 @@ def run_ios(device, output, quick):
                  "-resultBundlePath", str(output / "ios.xcresult"), *target, "test"], output / "ios-tests.log")
     results = {"iOS · symulator": tests}
     if not quick:
+        ui = base.copy()
+        ui[ui.index("TougeDash")] = "TougeDashLocalUI"
+        results["iOS · interfejs"] = run([*ui, "-configuration", "Debug", "-parallel-testing-enabled", "NO",
+                                           "-resultBundlePath", str(output / "ios-ui.xcresult"), "test"],
+                                          output / "ios-ui.log")
         results["iOS · analiza statyczna"] = run([*base, "-configuration", "Debug", "analyze"], output / "ios-analyze.log")
         results["iOS · build Release"] = run([*base, "-configuration", "Release", "build"], output / "ios-release.log")
     return results
@@ -249,6 +255,18 @@ def compare_media(output):
     return checks
 
 
+def compare_screens(output):
+    screenshots = output / "ios-ui-attachments"
+    capture("xcrun", "xcresulttool", "export", "attachments", "--test-id", f"{IOS_EDITOR}()",
+            "--path", output / "ios-ui.xcresult", "--output-path", screenshots)
+    manifest = json.loads((screenshots / "manifest.json").read_text())
+    ios = next(screenshots / entry["exportedFileName"] for test in manifest for entry in test["attachments"]
+               if entry["suggestedHumanReadableName"].startswith("ios-editor-portrait"))
+    android = next((output / "android-attachments").rglob("android-editor-trim-and-hud.png"))
+    capture("ffmpeg", "-nostdin", "-v", "error", "-i", ios, "-i", android, "-filter_complex",
+            "[0:v]scale=-2:900[left];[1:v]scale=-2:900[right];[left][right]hstack", output / "editor-comparison.png")
+
+
 def write_report(output, checks, ios, android, quick):
     scenarios = {
         "Przycięcie, dźwięk i przesunięta telemetria": (
@@ -264,6 +282,8 @@ def write_report(output, checks, ios, android, quick):
                 "CloudSessionRefreshTest/keepsSessionUntilApiExplicitlyRejectsIt"),
             "Eksport bez nakładki": ("DriveVideoFeatureTests/testRendererTrimsVideoToSelectedCommonRange",
                                      "VideoParityInstrumentedTest/rawExportPreservesAudioAndDuration"),
+            "Przycięcie, zmiana rozmiaru widgetu i ponowne otwarcie projektu": (
+                IOS_EDITOR, "AndroidParityUiTest/trimsResizesAndReopensProject"),
         }
     rows = {name: (ios.get(left, "Missing"), android.get(right, "Missing"))
             for name, (left, right) in scenarios.items()}
@@ -271,6 +291,8 @@ def write_report(output, checks, ios, android, quick):
     lines += [f"| {name} | {'OK' if result else 'BŁĄD'} |" for name, result in checks.items()]
     lines += ["", "| Scenariusz | iOS | Android |", "| --- | --- | --- |"]
     lines += [f"| {name} | {left} | {right} |" for name, (left, right) in rows.items()]
+    if (output / "editor-comparison.png").exists():
+        lines += ["", "[Edytor na iOS i Androidzie](editor-comparison.png)"]
     lines += ["", f"Odczytano {len(ios)} wyników iOS i {len(android)} wyników Androida.",
               "Logi i surowe wyniki znajdują się obok raportu."]
     (output / "report.md").write_text("\n".join(lines) + "\n")
@@ -281,7 +303,7 @@ def write_report(output, checks, ios, android, quick):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quick", action="store_true", help="Run only the shared programmable video scenario.")
+    parser.add_argument("--quick", action="store_true", help="Run only the shared video export scenario.")
     parser.add_argument("--ios-device", help="UDID of an iPhone simulator.")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--android-serial", help="Serial of a running Android emulator.")
@@ -311,8 +333,16 @@ def main():
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
             (output / "media-error.log").write_text(f"{error}\n")
             checks["Wspólny eksport wideo"] = False
-        outcome = write_report(output, checks, ios_test_results(output / "ios.xcresult"),
-                               android_test_results(output), args.quick)
+        ios_results = ios_test_results(output / "ios.xcresult")
+        if not args.quick:
+            ios_results.update(ios_test_results(output / "ios-ui.xcresult"))
+            try:
+                compare_screens(output)
+                checks["Zrzuty edytora z obu platform"] = True
+            except (StopIteration, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+                (output / "screens-error.log").write_text(f"{error}\n")
+                checks["Zrzuty edytora z obu platform"] = False
+        outcome = write_report(output, checks, ios_results, android_test_results(output), args.quick)
         print(f"Report: {output / 'report.md'}")
         return 0 if outcome else 1
 

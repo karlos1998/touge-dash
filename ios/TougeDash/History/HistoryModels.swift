@@ -625,6 +625,7 @@ final class DriveVideoRecording {
     var videoTrimStartSeconds: Double?
     var telemetryTrimStartSeconds: Double?
     var exportDurationSeconds: Double?
+    var editorDraftData: Data?
     var createdAt: Date
 
     init(
@@ -667,6 +668,15 @@ final class DriveVideoRecording {
         self.telemetryTrimStartSeconds = telemetryTrimStartSeconds
         self.exportDurationSeconds = exportDurationSeconds
         self.createdAt = createdAt
+    }
+
+    var editorDraft: DriveVideoEditorDraft? {
+        get {
+            editorDraftData.flatMap { try? JSONDecoder().decode(DriveVideoEditorDraft.self, from: $0) }
+        }
+        set {
+            editorDraftData = newValue.flatMap { try? JSONEncoder().encode($0) }
+        }
     }
 
     var sourceKind: DriveVideoSourceKind {

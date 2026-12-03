@@ -781,3 +781,13 @@
 "Aplikacja nie odczytuje danych z gniazda OBD2" = "The app does not read data from the OBD2 port";
 "Rozumiem wymagania i mam zgodny Data Logger EDL-1 z BLE." = "I understand the requirements and have a compatible Data Logger EDL-1 with BLE.";
 "Przejdź do aplikacji" = "Continue to the app";
+
+"Zapisz projekt" = "Save project";
+"Nie udało się zapisać projektu" = "Could not save the project";
+"Rozmiar widgetu" = "Widget size";
+"Zmniejsz widget" = "Shrink widget";
+"Powiększ widget" = "Enlarge widget";
+"Początek tutaj" = "Start here";
+"Koniec tutaj" = "End here";
+"Resetuj przycięcie" = "Reset trim";
+"Przeciągnij uchwyty lub wskaż klatkę i ustaw początek albo koniec." = "Drag the handles or select a frame and mark the start or end.";

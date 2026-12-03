@@ -139,9 +139,47 @@ class AndroidParityUiTest {
         assertTrue("Pinch resizing was not saved: ${rpm.sizeMultiplier}", rpm.sizeMultiplier > 1.1f)
     }
 
+    @Test fun trimsResizesAndReopensProject() {
+        compose.onNodeWithText("Historia").performClick()
+        compose.onNodeWithText("Porównanie iOS / Android").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("ui-parity-drive.mp4").fetchSemanticsNodes().isNotEmpty() }
+        val openEditor = compose.onNodeWithText("ui-parity-drive.mp4")
+        openEditor.performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
+        val range = compose.onNodeWithTag("video-trim-range")
+        val wholeClip = range.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+        compose.onNodeWithTag("video-trim-track").performScrollTo().performTouchInput {
+            click(Offset(width * .30f, height * .50f))
+        }
+        compose.onNodeWithTag("video-mark-start").performScrollTo().assertIsEnabled().performClick()
+        val selected = range.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+        assertNotEquals(wholeClip, selected)
+        assertTrue("Expected the 30% cursor near 3.6 s, got $selected", selected.single().text.startsWith("0:03."))
+
+        compose.onNodeWithContentDescription("Dodaj widget").performClick()
+        compose.onNodeWithText("Prędkość").performClick()
+        compose.onNodeWithContentDescription("Powiększ widget").performScrollTo().performClick()
+        compose.onNodeWithTag("video-widget-scale").assertTextEquals("110%")
+        screenshot("android-editor-trim-and-hud")
+        compose.onNodeWithText("Zapisz projekt").performClick()
+        compose.waitUntil(10_000) {
+            runBlocking { container.dao.videosOnce(SESSION).first { it.id == PROJECT }.videoTrimStartSeconds > 0 }
+        }
+        openEditor.performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
+        range.assertTextEquals(selected.single().text)
+        compose.onNodeWithTag("video-reset-trim").performScrollTo().performClick()
+        range.assertTextEquals(wholeClip.single().text)
+    }
+
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        if (output != null) {
+            File(output, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return
+        }
         val uri = app.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")

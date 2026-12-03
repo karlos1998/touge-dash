@@ -29,6 +29,7 @@
 		34EED1753DFB332DAFB5DDC7 /* DashboardECUControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9974EC3FF4BB5544EF4CCC48 /* DashboardECUControlWidgets.swift */; };
 		387AD59C46B88D9EB8816113 /* SharedVideoExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE7A8B8BB9D6C2F638B20D2 /* SharedVideoExportTests.swift */; };
 		3BCB3D0B6BC454922D743146 /* WatchTelemetryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EC0840422B283BEFAECA00 /* WatchTelemetryController.swift */; };
+		3C0CCA5863C0018F55361671 /* VideoEditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCEBF50E5AF422ADE145068 /* VideoEditorUITests.swift */; };
 		3D36302E4ADB8DAAB6E746E4 /* DashboardTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1008C0FBAC866F95BABD8A9B /* DashboardTemplateStore.swift */; };
 		418EFD2CB073246DEB3FA87F /* DriveVideoRecordingCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324ECA2B4DB8807A9925483F /* DriveVideoRecordingCard.swift */; };
 		422E02D5778504570BDCF404 /* CloudSessionRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0895D547B9EBC3EA495BB1F2 /* CloudSessionRefreshTests.swift */; };
@@ -37,6 +38,7 @@
 		461565700F8C1458526589B9 /* DashboardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8920142F4ACD5BE349220C77 /* DashboardModels.swift */; };
 		496188B2E321CB03E40EB9CE /* SeventyMaiM300ImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7654A8E99E70C8CC4663DAB8 /* SeventyMaiM300ImportView.swift */; };
 		4E66D0765BC8FDBEB4BA1694 /* CloudSyncStatusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDB1BC135BDFB5F1E764EBA /* CloudSyncStatusViews.swift */; };
+		5515FDB40AD859287D0BBBA5 /* parity-drive.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 092C29D4EB6C38BB30F3A484 /* parity-drive.mp4 */; };
 		571D08AD010FE11015D25FE5 /* WatchTelemetryPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E9597493A5E8B4F4FE0524 /* WatchTelemetryPayload.swift */; };
 		60AAEF7A1ECA24D0B7DB69EF /* TelemetryActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D1F550E6FB4C529DD8B8D70 /* TelemetryActivityManager.swift */; };
 		6CD0077D0BC4E21C942B21FD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = CE786C0F9400317AE609A8E4 /* InfoPlist.strings */; };
@@ -88,6 +90,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		180CC2CDE6FC5F903BA093E9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 990E7D37F239DBD70129B5BF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B639EEB0A3950639F0B9B1D8;
+			remoteInfo = TougeDash;
+		};
 		9A2F8263E7AB0A4CFCFDE62D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 990E7D37F239DBD70129B5BF /* Project object */;
@@ -157,6 +166,7 @@
 		390DDE5663561312036818FF /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3EBA8A7B0FC46842A7032005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3F4F4C7BF7873DB1946180BA /* DriveVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveVideoExporter.swift; sourceTree = "<group>"; };
+		3FCEBF50E5AF422ADE145068 /* VideoEditorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoEditorUITests.swift; sourceTree = "<group>"; };
 		4077192963AFEE623364528E /* TougeDash.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TougeDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		426C277A095E02902C757197 /* TougeDashTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TougeDashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4755566114D5FAA70D71C3DF /* EMUProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EMUProtocolTests.swift; sourceTree = "<group>"; };
@@ -188,6 +198,7 @@
 		9974EC3FF4BB5544EF4CCC48 /* DashboardECUControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardECUControlWidgets.swift; sourceTree = "<group>"; };
 		9E791078ECAA3EBD6D0CDB63 /* TougeDashRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TougeDashRootView.swift; sourceTree = "<group>"; };
 		A58979507C455A34C62243C7 /* ECUControlCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECUControlCoordinator.swift; sourceTree = "<group>"; };
+		B024313665DBC71F8F179E84 /* TougeDashLocalUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TougeDashLocalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0E9597493A5E8B4F4FE0524 /* WatchTelemetryPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTelemetryPayload.swift; sourceTree = "<group>"; };
 		B38F2608603DA13A1DCCB7BF /* DriveVideoHistorySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveVideoHistorySection.swift; sourceTree = "<group>"; };
 		B6DF9230FC2BD86F85A70343 /* TougeDashWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TougeDashWidgets.swift; sourceTree = "<group>"; };
@@ -461,6 +472,7 @@
 				251A70AC45C7EFD4B319E10C /* mobile */,
 				5A547565DF6B79DB0CEA1A2F /* Shared */,
 				2A9F6C019BAB88B549D3186F /* TougeDash */,
+				E6998FEBD04592704CD3944E /* TougeDashLocalUITests */,
 				E6FA97268087F3DA60E179DB /* TougeDashTests */,
 				B5F56478D1D2B4D8F8E780A9 /* TougeDashWatch */,
 				C385C2ED5F87824556024D6D /* TougeDashWidgets */,
@@ -474,6 +486,14 @@
 				C801D94F4147A704570DB3C2 /* CarPlaySceneDelegate.swift */,
 			);
 			path = CarPlay;
+			sourceTree = "<group>";
+		};
+		E6998FEBD04592704CD3944E /* TougeDashLocalUITests */ = {
+			isa = PBXGroup;
+			children = (
+				3FCEBF50E5AF422ADE145068 /* VideoEditorUITests.swift */,
+			);
+			path = TougeDashLocalUITests;
 			sourceTree = "<group>";
 		};
 		E6FA97268087F3DA60E179DB /* TougeDashTests */ = {
@@ -504,6 +524,7 @@
 			isa = PBXGroup;
 			children = (
 				4077192963AFEE623364528E /* TougeDash.app */,
+				B024313665DBC71F8F179E84 /* TougeDashLocalUITests.xctest */,
 				426C277A095E02902C757197 /* TougeDashTests.xctest */,
 				E697F34CB3FBBBECDE56B5FB /* TougeDashWatch.app */,
 				867564BA0BCD96BE13BB6CF2 /* TougeDashWidgets.appex */,
@@ -595,6 +616,25 @@
 			productReference = 4077192963AFEE623364528E /* TougeDash.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E6950BAA58DA5474BD56EADC /* TougeDashLocalUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF97F2A8816B230186074E11 /* Build configuration list for PBXNativeTarget "TougeDashLocalUITests" */;
+			buildPhases = (
+				2DB6CE763D823C8E29FC4475 /* Sources */,
+				ABD56DEEA95EDFB3CE119C19 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EE2F77989EC4F8C52F0AD90E /* PBXTargetDependency */,
+			);
+			name = TougeDashLocalUITests;
+			packageProductDependencies = (
+			);
+			productName = TougeDashLocalUITests;
+			productReference = B024313665DBC71F8F179E84 /* TougeDashLocalUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		EAA5554C9BEFC450A2E39A77 /* TougeDashWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 90182C610440024A33D82DEE /* Build configuration list for PBXNativeTarget "TougeDashWidgets" */;
@@ -634,6 +674,11 @@
 						DevelopmentTeam = UCT44QZ8L4;
 						ProvisioningStyle = Automatic;
 					};
+					E6950BAA58DA5474BD56EADC = {
+						DevelopmentTeam = UCT44QZ8L4;
+						ProvisioningStyle = Automatic;
+						TestTargetID = B639EEB0A3950639F0B9B1D8;
+					};
 					EAA5554C9BEFC450A2E39A77 = {
 						DevelopmentTeam = UCT44QZ8L4;
 						ProvisioningStyle = Automatic;
@@ -659,6 +704,7 @@
 				EAA5554C9BEFC450A2E39A77 /* TougeDashWidgets */,
 				95F3DEA69C79B7947CA6BA36 /* TougeDashWatch */,
 				A3B5567E0EDF2A274D2B8FF6 /* TougeDashTests */,
+				E6950BAA58DA5474BD56EADC /* TougeDashLocalUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -694,6 +740,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ABD56DEEA95EDFB3CE119C19 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5515FDB40AD859287D0BBBA5 /* parity-drive.mp4 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB15442F8B0FD29A0A75913B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -718,6 +772,14 @@
 				90CD28C116C9E4905866B302 /* EMUProtocolTests.swift in Sources */,
 				DE207C288E6A5A8BC5A5F109 /* IncidentCaptureEngineTests.swift in Sources */,
 				387AD59C46B88D9EB8816113 /* SharedVideoExportTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2DB6CE763D823C8E29FC4475 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C0CCA5863C0018F55361671 /* VideoEditorUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -816,6 +878,11 @@
 			isa = PBXTargetDependency;
 			target = B639EEB0A3950639F0B9B1D8 /* TougeDash */;
 			targetProxy = F54F7DDFF7E094F93830229E /* PBXContainerItemProxy */;
+		};
+		EE2F77989EC4F8C52F0AD90E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B639EEB0A3950639F0B9B1D8 /* TougeDash */;
+			targetProxy = 180CC2CDE6FC5F903BA093E9 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1024,6 +1091,23 @@
 			};
 			name = Release;
 		};
+		7350214DD7D3FCE272574F8F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "it.letscode.touge-dash.local-ui-tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = TougeDash;
+			};
+			name = Debug;
+		};
 		7B7DBDE76B3C899664B09A4F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1116,6 +1200,23 @@
 			};
 			name = Release;
 		};
+		E03FD04F29DCE05235822176 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "it.letscode.touge-dash.local-ui-tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = TougeDash;
+			};
+			name = Release;
+		};
 		E2093E40E7F30E153A48C211 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1167,6 +1268,15 @@
 			buildConfigurations = (
 				A2ECE67D2BDE075A496A3546 /* Debug */,
 				136E6549ACDCA4CD1A681D6B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AF97F2A8816B230186074E11 /* Build configuration list for PBXNativeTarget "TougeDashLocalUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7350214DD7D3FCE272574F8F /* Debug */,
+				E03FD04F29DCE05235822176 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

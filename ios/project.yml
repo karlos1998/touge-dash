@@ -199,6 +199,21 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/TougeDash.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TougeDash"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  TougeDashLocalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TougeDashLocalUITests
+      - path: ../android/app/src/androidTest/assets/parity-drive.mp4
+        buildPhase: resources
+    dependencies:
+      - target: TougeDash
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.letscode.touge-dash.local-ui-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TougeDash
+
 schemes:
   TougeDash:
     build:
@@ -215,6 +230,16 @@ schemes:
         - TougeDashTests
     archive:
       config: Release
+
+  TougeDashLocalUI:
+    build:
+      targets:
+        TougeDash: [test]
+        TougeDashLocalUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - TougeDashLocalUITests
 
   TougeDashWatch:
     build:

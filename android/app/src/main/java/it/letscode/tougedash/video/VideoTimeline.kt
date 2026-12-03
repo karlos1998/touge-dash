@@ -29,6 +29,14 @@ data class VideoTimeline(val videoStart: Double, val telemetryStart: Double, val
         return copy(duration = (end - videoStart).coerceAtLeast(0.0))
     }
 
+    fun fullOverlap(videoDuration: Double, telemetryDuration: Double): VideoTimeline {
+        val offset = telemetryStart - videoStart
+        val videoStart = maxOf(0.0, -offset)
+        val telemetryStart = maxOf(0.0, offset)
+        return VideoTimeline(videoStart, telemetryStart, Double.POSITIVE_INFINITY)
+            .normalized(videoDuration, telemetryDuration)
+    }
+
     fun applyTo(project: VideoProjectEntity) = project.copy(
         videoTrimStartSeconds = videoStart,
         telemetryTrimStartSeconds = telemetryStart,

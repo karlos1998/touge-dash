@@ -36,13 +36,19 @@ struct TougeDashApp: App {
     init() {
         PerformanceDiagnostics.shared.start()
         do {
+            #if DEBUG
+            let uiTest = ProcessInfo.processInfo.environment["TOUGE_DASH_LOCAL_UI_TEST"] == "1"
+            #else
+            let uiTest = false
+            #endif
             let container = try ModelContainer(
                 for: DriveSession.self,
                 TelemetryHistorySample.self,
                 DriveVideoRecording.self,
                 DriveIncident.self,
                 TimelineAnnotation.self,
-                AccelerationAttempt.self
+                AccelerationAttempt.self,
+                configurations: ModelConfiguration(isStoredInMemoryOnly: uiTest)
             )
             let locationTracker = LocationTrackingService()
             let historyRecorder = TelemetryHistoryRecorder(

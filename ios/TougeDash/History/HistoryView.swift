@@ -182,6 +182,7 @@ struct HistoryView: View {
                                             )
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityIdentifier("history-session-row")
                                         .disabled(isDeleting)
                                         .opacity(isDeleting ? 0.42 : 1)
                                         .overlay {

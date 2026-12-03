@@ -16,6 +16,12 @@ class VideoTimelineTest {
         assertEquals(10.0, timeline.duration, .0001)
         assertEquals(35.0, timeline.telemetryAt(timeline.videoStart + timeline.duration), .0001)
     }
+    @Test fun `reset restores the full common interval without losing synchronization`() {
+        val lateTelemetry = VideoTimeline(3.0, 5.0, 4.0).fullOverlap(12.0, 12.0)
+        assertEquals(VideoTimeline(0.0, 2.0, 10.0), lateTelemetry)
+        val lateVideo = VideoTimeline(5.0, 3.0, 4.0).fullOverlap(12.0, 12.0)
+        assertEquals(VideoTimeline(2.0, 0.0, 10.0), lateVideo)
+    }
     @Test fun `invalid persisted alignment cannot export outside the source`() {
         assertEquals(VideoTimeline(0.0, 5.0, 0.0), VideoTimeline(Double.NaN, 99.0, Double.POSITIVE_INFINITY).normalized(12.0, 5.0))
     }

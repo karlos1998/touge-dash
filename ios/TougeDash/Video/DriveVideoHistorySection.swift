@@ -104,7 +104,7 @@ struct DriveVideoHistorySection: View {
     }
 
     private var selectedOverlay: VideoOverlayTemplate {
-        overlayStore.template(id: selectedRecording?.preferredOverlayTemplateID)
+        selectedRecording?.editorDraft?.overlay ?? overlayStore.template(id: selectedRecording?.preferredOverlayTemplateID)
     }
 
     var body: some View {
@@ -428,6 +428,7 @@ struct DriveVideoHistorySection: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.tougeMint)
+            .accessibilityIdentifier("video-open-editor")
 
             Menu {
                 Button(role: .destructive) {
@@ -618,6 +619,10 @@ struct DriveVideoHistorySection: View {
     private func selectOverlay(_ template: VideoOverlayTemplate, for recording: DriveVideoRecording) {
         overlayStore.select(template.id)
         recording.preferredOverlayTemplateID = template.id
+        if var draft = recording.editorDraft {
+            draft.overlay = template
+            recording.editorDraft = draft
+        }
         try? modelContext.save()
     }
 
@@ -774,7 +779,8 @@ private struct DriveVideoExportSheet: View {
     private let timelineSpeedValues: [Double]
 
     @ObservedObject private var exporter = DriveVideoExporter.shared
-    @State private var addsOverlay = true
+    @State private var addsOverlay: Bool
+    @State private var projectSaveError: String?
     @State private var showingOverlayManager = false
     @State private var alignment: DriveVideoTimelineAlignment
     @State private var overlayDraft: VideoOverlayTemplate
@@ -788,7 +794,7 @@ private struct DriveVideoExportSheet: View {
     @State private var showsAdvancedAlignment = false
     @State private var thumbnails: [CGImage] = []
     @State private var exportRangeThumbnails: [CGImage] = []
-    @State private var exportRangeStart = 0.0
+    @State private var exportRangeStart: Double
     @State private var exportRangeEnd: Double
     @State private var exportScrubPosition: VideoExportScrubPosition?
     @AppStorage("TougeDash.video.exportQuality") private var exportQuality = DriveVideoExportQuality.fastFullHD
@@ -808,14 +814,30 @@ private struct DriveVideoExportSheet: View {
         timelineSpeedValues = samples.videoTimelineValues(maxPoints: 480)
         let initialAlignment = DriveVideoTimelineAlignment(recording: recording, session: session)
         _alignment = State(initialValue: initialAlignment)
-        _overlayDraft = State(initialValue: overlayStore.template(id: recording.preferredOverlayTemplateID))
-        _exportRangeEnd = State(initialValue: initialAlignment.duration)
+        let draft = recording.editorDraft
+        _overlayDraft = State(initialValue: draft?.overlay ?? overlayStore.template(id: recording.preferredOverlayTemplateID))
+        _addsOverlay = State(initialValue: draft?.showsOverlay ?? true)
+        let end = min(max(draft?.rangeEnd ?? initialAlignment.duration, 0), initialAlignment.duration)
+        let start = min(max(draft?.rangeStart ?? 0, 0), end)
+        _exportRangeStart = State(initialValue: start)
+        _exportRangeEnd = State(initialValue: end)
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                exportContent.padding(16)
+            GeometryReader { geometry in
+                if geometry.size.width > geometry.size.height * 1.4 {
+                    HStack(alignment: .top, spacing: 0) {
+                        editorStage(width: geometry.size.width * 0.54, height: geometry.size.height)
+                        ScrollView { exportContent.padding(16) }
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        editorStage(width: max(0, geometry.size.width - 24), height: min(geometry.size.height * 0.42, 350))
+                            .padding(.horizontal, 12)
+                        ScrollView { exportContent.padding(16) }
+                    }
+                }
             }
             .background(DashboardBackground())
             .navigationTitle(localized("Eksport filmu"))
@@ -826,6 +848,13 @@ private struct DriveVideoExportSheet: View {
                         dismiss()
                     }
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(localized("Zapisz projekt")) {
+                        if saveProject() { dismiss() }
+                    }
+                    .disabled(exporter.state.isWorking)
+                    .accessibilityIdentifier("video-save-project")
+                }
             }
             .sheet(isPresented: $showingOverlayManager) {
                 VideoOverlayTemplateManagerView(store: overlayStore)
@@ -833,7 +862,7 @@ private struct DriveVideoExportSheet: View {
             .task(id: recording.id) {
                 await preparePreview()
             }
-            .task(id: recording.id) {
+            .task(id: alignment) {
                 await loadExportRangeThumbnails()
             }
             .task(id: showsAdvancedAlignment) {
@@ -842,6 +871,12 @@ private struct DriveVideoExportSheet: View {
             }
             .onDisappear {
                 player?.pause()
+            }
+            .alert(localized("Nie udało się zapisać projektu"), isPresented: Binding(
+                get: { projectSaveError != nil },
+                set: { if !$0 { projectSaveError = nil } }
+            )) { } message: {
+                Text(projectSaveError ?? "")
             }
             .onChange(of: alignment.duration) { previousDuration, newDuration in
                 let selectedWholePreviousRange = exportRangeStart <= 0.001
@@ -857,9 +892,11 @@ private struct DriveVideoExportSheet: View {
 
     private var exportContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            exportPreview
             exportRangeSelector
-            previewControls
+            if addsOverlay, let selectedElementID,
+               let widget = overlayDraft.elements.first(where: { $0.id == selectedElementID }) {
+                selectedWidgetControls(widget)
+            }
             synchronizationEditor
             exportOptions
             exportStatus
@@ -870,11 +907,18 @@ private struct DriveVideoExportSheet: View {
         }
     }
 
+    private func editorStage(width: CGFloat, height: CGFloat) -> some View {
+        let previewWidth = min(width, height * exportAspectRatio)
+        return exportPreview
+            .frame(width: previewWidth, height: previewWidth / exportAspectRatio)
+            .frame(width: width)
+    }
+
     private var exportPreview: some View {
         ZStack {
             Color.black
             if let player {
-                VideoPlayer(player: player)
+                VideoEditorPlayerSurface(player: player)
                 if addsOverlay {
                     EditableVideoTelemetryOverlayView(
                         template: $overlayDraft,
@@ -883,7 +927,6 @@ private struct DriveVideoExportSheet: View {
                         samples: samples,
                         routeTimestamp: previewTelemetryTime
                     )
-                    .padding(5)
                 }
             } else if fileIsMissing {
                 ContentUnavailableView(localized("Brak lokalnego filmu"), systemImage: "video.slash")
@@ -891,26 +934,25 @@ private struct DriveVideoExportSheet: View {
                 ProgressView()
             }
         }
-        .aspectRatio(exportAspectRatio, contentMode: .fit)
-        .frame(maxHeight: 520)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(selectedElementID == nil ? Color.white.opacity(0.12) : Color.tougeCyan.opacity(0.7), lineWidth: 1)
         }
-        .overlay(alignment: .topLeading) {
-            if addsOverlay {
-                Label(localized("Przeciągnij lub uszczypnij; stuknij, aby edytować"), systemImage: "hand.draw.fill")
-                    .font(.caption2.weight(.black))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-                .padding(9)
-            }
-        }
         .overlay(alignment: .topTrailing) {
             if addsOverlay {
                 Menu {
+                    ForEach([DashboardMetric.speed, .rpm]) { metric in
+                        Button {
+                            addWidget(VideoOverlayElement(
+                                metric: metric, slot: .bottomLeading, scale: .small, kind: .gauge,
+                                landscapePosition: .init(x: metric == .speed ? 0.36 : 0.64, y: 0.50)
+                            ))
+                        } label: {
+                            Label(metric.title, systemImage: VideoOverlayElementKind.gauge.icon)
+                        }
+                        .accessibilityIdentifier(metric == .speed ? "video-add-speed" : "video-add-rpm")
+                    }
                     Button {
                         addTelemetryTimestampWidget()
                     } label: {
@@ -931,11 +973,12 @@ private struct DriveVideoExportSheet: View {
                 } label: {
                     Image(systemName: "plus")
                         .font(.headline.weight(.black))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().stroke(Color.tougeCyan.opacity(0.75), lineWidth: 1))
                 }
                 .accessibilityLabel(localized("Dodaj widget"))
+                .accessibilityIdentifier("video-add-widget")
                 .padding(9)
             }
         }
@@ -1049,14 +1092,62 @@ private struct DriveVideoExportSheet: View {
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
     }
 
+    private func selectedWidgetControls(_ widget: VideoOverlayElement) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(widgetTitle(widget)).font(.subheadline.weight(.semibold))
+                Text(localized("Rozmiar widgetu"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                resizeWidget(widget.id, by: -0.1)
+            } label: {
+                Image(systemName: "minus").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(localized("Zmniejsz widget"))
+            Text(widget.sizeMultiplier.formatted(.percent.precision(.fractionLength(0))))
+                .font(.caption.monospacedDigit())
+                .accessibilityIdentifier("video-widget-scale")
+            Button {
+                resizeWidget(widget.id, by: 0.1)
+            } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(localized("Powiększ widget"))
+            .accessibilityIdentifier("video-enlarge-widget")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func resizeWidget(_ id: UUID, by delta: Double) {
+        guard let index = overlayDraft.elements.firstIndex(where: { $0.id == id }) else { return }
+        overlayDraft.elements[index].setSizeMultiplier(overlayDraft.elements[index].sizeMultiplier + delta)
+    }
+
+    @discardableResult
+    private func saveProject() -> Bool {
+        alignment.persist(to: recording)
+        recording.preferredOverlayTemplateID = overlayDraft.id
+        recording.editorDraft = DriveVideoEditorDraft(
+            overlay: overlayDraft, showsOverlay: addsOverlay, rangeStart: exportRangeStart, rangeEnd: exportRangeEnd
+        )
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            projectSaveError = error.localizedDescription
+            return false
+        }
+    }
+
     private var exportButton: some View {
         Button {
             Task {
-                alignment.persist(to: recording)
-                overlayDraft.modifiedAt = .now
-                if addsOverlay { overlayStore.save(overlayDraft) }
-                recording.preferredOverlayTemplateID = overlayDraft.id
-                try? modelContext.save()
+                guard saveProject() else { return }
                 let trimmedAlignment = exportAlignment
                 await exporter.export(
                     recording: recording,
@@ -1091,13 +1182,14 @@ private struct DriveVideoExportSheet: View {
                 }
                 Spacer()
                 Text("\(exportRangeStart.videoPreciseDurationText) – \(exportRangeEnd.videoPreciseDurationText)")
+                    .accessibilityIdentifier("video-trim-range")
                     .font(.caption.monospacedDigit().weight(.bold))
                     .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 0) {
                 Button {
-                    toggleExportRangePlayback()
+                    togglePreviewPlayback()
                 } label: {
                     Image(systemName: isPreviewPlaying ? "pause.fill" : "play.fill")
                         .font(.title2.weight(.black))
@@ -1107,6 +1199,7 @@ private struct DriveVideoExportSheet: View {
                 .buttonStyle(.plain)
                 .clipShape(RoundedRectangle(cornerRadius: 11))
                 .accessibilityLabel(isPreviewPlaying ? localized("Pauza") : localized("Odtwórz wybrany fragment"))
+                .disabled(player == nil || alignment.duration <= 0)
 
                 VideoExportRangeSelector(
                     start: $exportRangeStart,
@@ -1120,7 +1213,34 @@ private struct DriveVideoExportSheet: View {
                 )
                 .frame(height: 76)
             }
-            Text(localized("Przeciągnij lewy lub prawy uchwyt. Przyciemniony fragment nie trafi do galerii."))
+            HStack(spacing: 8) {
+                Button(localized("Początek tutaj")) {
+                    exportRangeStart = min(previewRelativeSeconds, exportRangeEnd - minimumExportDuration)
+                    keepPreviewInsideExportRange()
+                }
+                .accessibilityIdentifier("video-mark-start")
+                .disabled(previewRelativeSeconds <= exportRangeStart || selectedExportDuration <= minimumExportDuration)
+                Button(localized("Koniec tutaj")) {
+                    exportRangeEnd = max(previewRelativeSeconds, exportRangeStart + minimumExportDuration)
+                    keepPreviewInsideExportRange()
+                }
+                .accessibilityIdentifier("video-mark-end")
+                .disabled(previewRelativeSeconds >= exportRangeEnd || selectedExportDuration <= minimumExportDuration)
+                Spacer(minLength: 0)
+                Button {
+                    exportRangeStart = 0
+                    exportRangeEnd = alignment.duration
+                    resetPreview()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .frame(minWidth: 42, minHeight: 44)
+                }
+                .accessibilityLabel(localized("Resetuj przycięcie"))
+                .accessibilityIdentifier("video-reset-trim")
+            }
+            .font(.caption.weight(.semibold))
+            .buttonStyle(.borderless)
+            Text(localized("Przeciągnij uchwyty lub wskaż klatkę i ustaw początek albo koniec."))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -1393,55 +1513,6 @@ private struct DriveVideoExportSheet: View {
         )
     }
 
-    private var previewControls: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 9) {
-                Button(action: togglePreviewPlayback) {
-                    Label(
-                        isPreviewPlaying ? localized("Pauza") : localized("Odtwórz podgląd"),
-                        systemImage: isPreviewPlaying ? "pause.fill" : "play.fill"
-                    )
-                    .font(.subheadline.weight(.black))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.tougeCyan)
-                .disabled(player == nil || alignment.duration <= 0)
-
-                Button(action: resetPreview) {
-                    Image(systemName: "backward.end.fill")
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(localized("Od początku podglądu"))
-            }
-
-            HStack(spacing: 10) {
-                Text(previewRelativeSeconds.videoPreciseDurationText)
-                Slider(
-                    value: previewPositionBinding,
-                    in: exportRangeStart...max(exportRangeStart + 0.001, exportRangeEnd)
-                )
-                    .tint(.tougeMint)
-                Text(exportRangeEnd.videoPreciseDurationText)
-            }
-            .font(.caption2.monospacedDigit().weight(.bold))
-            .foregroundStyle(.secondary)
-        }
-        .padding(14)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var previewPositionBinding: Binding<Double> {
-        Binding(
-            get: { VideoExportRangeMath.clampCursor(previewRelativeSeconds, start: exportRangeStart, end: exportRangeEnd) },
-            set: { relative in
-                updatePreviewPosition(relative, exactly: false)
-            }
-        )
-    }
-
     private func updatePreviewPosition(_ relative: Double, exactly: Bool) {
         player?.pause()
         isPreviewPlaying = false
@@ -1477,19 +1548,6 @@ private struct DriveVideoExportSheet: View {
         if previewRelativeSeconds < exportRangeStart - 0.05 || previewRelativeSeconds >= exportRangeEnd - 0.05 {
             resetPreview()
         }
-        playsSelectedExportRange = true
-        player.play()
-        isPreviewPlaying = true
-    }
-
-    private func toggleExportRangePlayback() {
-        guard let player else { return }
-        if player.timeControlStatus == .playing, playsSelectedExportRange {
-            player.pause()
-            isPreviewPlaying = false
-            return
-        }
-        previewPositionBinding.wrappedValue = exportRangeStart
         playsSelectedExportRange = true
         player.play()
         isPreviewPlaying = true
@@ -1717,23 +1775,48 @@ private struct TimelineAlignmentTrack<Backdrop: View>: View {
     }
 }
 
+private struct VideoEditorPlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        return view
+    }
+
+    func updateUIView(_ uiView: Surface, context: Context) {
+        if uiView.playerLayer.player !== player { uiView.playerLayer.player = player }
+    }
+
+    final class Surface: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
 private struct VideoTimelineBackdrop: View {
     let thumbnails: [CGImage]
 
     var body: some View {
-        HStack(spacing: 1) {
-            if thumbnails.isEmpty {
-                ForEach(0..<7, id: \.self) { _ in
-                    Rectangle().fill(Color.white.opacity(0.08))
-                }
-            } else {
-                ForEach(Array(thumbnails.enumerated()), id: \.offset) { _, thumbnail in
-                    Image(decorative: thumbnail, scale: 1)
-                        .resizable()
-                        .scaledToFill()
+        GeometryReader { geometry in
+            let count = max(1, thumbnails.count)
+            let width = geometry.size.width / CGFloat(count)
+            HStack(spacing: 0) {
+                if thumbnails.isEmpty {
+                    Color.white.opacity(0.08)
+                } else {
+                    ForEach(Array(thumbnails.enumerated()), id: \.offset) { _, thumbnail in
+                        Image(decorative: thumbnail, scale: 1)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: width, height: geometry.size.height)
+                            .clipped()
+                    }
                 }
             }
         }
+        .clipped()
     }
 }
 
@@ -1775,14 +1858,32 @@ private struct VideoExportRangeSelector: View {
 
             ZStack(alignment: .leading) {
                 VideoTimelineBackdrop(thumbnails: thumbnails)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                Color.clear
+                    .frame(width: width, height: proxy.size.height)
+                    .contentShape(Rectangle())
+                    .gesture(cursorGesture(width: width, totalDuration: safeTotal))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(localized("Podgląd fragmentu"))
+                    .accessibilityValue(cursorSeconds.videoPreciseDurationText)
+                    .accessibilityIdentifier("video-trim-track")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: onScrubEnded(min(end, cursorSeconds + 0.1))
+                        case .decrement: onScrubEnded(max(start, cursorSeconds - 0.1))
+                        @unknown default: break
+                        }
+                    }
 
                 Color.black.opacity(0.65)
                     .frame(width: max(0, leftX))
+                    .allowsHitTesting(false)
 
                 Color.black.opacity(0.65)
                     .frame(width: max(0, width - rightX))
                     .offset(x: rightX)
+                    .allowsHitTesting(false)
 
                 Rectangle()
                     .fill(Color.clear)
@@ -1791,8 +1892,7 @@ private struct VideoExportRangeSelector: View {
                         Rectangle().stroke(Color.tougeYellow, lineWidth: 3)
                     }
                     .offset(x: leftX)
-                    .contentShape(Rectangle())
-                    .gesture(cursorGesture(width: width, totalDuration: safeTotal))
+                    .allowsHitTesting(false)
 
                 Capsule()
                     .fill(Color.white)
@@ -1828,6 +1928,15 @@ private struct VideoExportRangeSelector: View {
                             }
                     )
                     .accessibilityLabel(localized("Początek eksportu"))
+                    .accessibilityValue(start.videoPreciseDurationText)
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: start = min(start + 0.1, max(0, end - minimumDuration))
+                        case .decrement: start = max(start - 0.1, 0)
+                        @unknown default: return
+                        }
+                        onScrubEnded(start)
+                    }
 
                 rangeHandle(systemImage: "chevron.compact.right")
                     .offset(x: min(max(0, rightX - handleWidth), max(0, width - handleWidth)))
@@ -1849,6 +1958,15 @@ private struct VideoExportRangeSelector: View {
                             }
                     )
                     .accessibilityLabel(localized("Koniec eksportu"))
+                    .accessibilityValue(end.videoPreciseDurationText)
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: end = min(end + 0.1, safeTotal)
+                        case .decrement: end = max(end - 0.1, min(safeTotal, start + minimumDuration))
+                        @unknown default: return
+                        }
+                        onScrubEnded(end)
+                    }
             }
             .background(Color.white.opacity(0.08))
             .clipped()
