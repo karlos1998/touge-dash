@@ -124,11 +124,11 @@ class IncidentCaptureEngine(
 
     private fun matches(s: TelemetrySnapshot) = listOfNotNull(
         Match(IncidentKind.LOW_OIL_PRESSURE, IncidentSeverity.CRITICAL, s.oilPressureBar, rules.minimumOilPressureBar, "bar", rules.lowOilDurationSeconds).takeIf { rules.lowOilPressureEnabled },
-        Match(IncidentKind.LEAN_UNDER_BOOST, IncidentSeverity.WARNING, s.afr, rules.maximumAfr, "AFR", rules.leanDurationSeconds).takeIf { rules.leanUnderBoostEnabled },
-        Match(IncidentKind.OVERBOOST, IncidentSeverity.WARNING, s.boostBar, rules.maximumBoostBar, "bar", rules.overboostDurationSeconds).takeIf { rules.overboostEnabled },
+        Match(IncidentKind.LEAN_UNDER_BOOST, IncidentSeverity.CRITICAL, s.afr, rules.maximumAfr, "AFR", rules.leanDurationSeconds).takeIf { rules.leanUnderBoostEnabled },
+        Match(IncidentKind.OVERBOOST, IncidentSeverity.CRITICAL, s.boostBar, rules.maximumBoostBar, "bar", rules.overboostDurationSeconds).takeIf { rules.overboostEnabled },
         Match(IncidentKind.HIGH_COOLANT_TEMPERATURE, IncidentSeverity.CRITICAL, s.coolantCelsius, rules.maximumCoolantCelsius, "°C", rules.coolantDurationSeconds).takeIf { rules.highCoolantTemperatureEnabled },
         Match(IncidentKind.HIGH_OIL_TEMPERATURE, IncidentSeverity.CRITICAL, s.oilTemperatureCelsius, rules.maximumOilTemperatureCelsius, "°C", rules.oilTemperatureDurationSeconds).takeIf { rules.highOilTemperatureEnabled },
-        Match(IncidentKind.LOW_FUEL_PRESSURE, IncidentSeverity.WARNING, s.fuelPressureBar, rules.minimumFuelPressureBar, "bar", rules.lowFuelPressureDurationSeconds).takeIf { rules.lowFuelPressureEnabled },
+        Match(IncidentKind.LOW_FUEL_PRESSURE, IncidentSeverity.CRITICAL, s.fuelPressureBar, rules.minimumFuelPressureBar, "bar", rules.lowFuelPressureDurationSeconds).takeIf { rules.lowFuelPressureEnabled },
         Match(IncidentKind.LOW_BATTERY_VOLTAGE, IncidentSeverity.WARNING, s.batteryVoltage, rules.minimumBatteryVoltage, "V", rules.lowBatteryDurationSeconds).takeIf { rules.lowBatteryVoltageEnabled },
         Match(IncidentKind.CHECK_ENGINE, IncidentSeverity.CRITICAL, s.checkEngineMask.toDouble(), 0.0, "CEL", 0.1).takeIf { s.hasCheckEngine }
     )

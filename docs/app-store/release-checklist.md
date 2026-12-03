@@ -11,7 +11,7 @@
 - [x] Automatic release after approval selected.
 - [x] Current web landing deployed and verified at `/auth`; health and public auth-config return HTTP 200.
 - [ ] Real EMULOGGER startup/scroll/switch validation (owner plans to test October 23).
-- [ ] Critical Alerts entitlement: Account Holder must submit the request; App ID shows No Requests and the App Manager cannot access the form. See [prepared request](../critical-alerts.md). This build continues to use Time Sensitive alerts.
+- [ ] Next build: verify the approved Critical Alerts entitlement in the provisioning profile and signed app, then verify delivery on a physical iPhone. See [Critical Alerts](../critical-alerts.md).
 
 The checklist below records the historical 1.4.2 preparation.
 

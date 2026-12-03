@@ -1,29 +1,23 @@
 # Critical Alerts
 
-Touge Dash uses Time Sensitive notifications as the safe fallback. True Critical Alerts are enabled only after Apple approves the restricted entitlement for `it.letscode.touge-dash`.
+The iOS app target includes the Apple-approved Critical Alerts entitlement for
+`it.letscode.touge-dash`. After the user grants Critical Alerts permission,
+confirmed critical engine alerts use the system critical sound. With that
+permission disabled, they use Time Sensitive notifications. The companion
+Watch uses its existing notification settings.
 
-After approval:
+For the next signed release, refresh the provisioning profile and verify the
+Critical Alerts entitlement in both the profile and signed app. On a physical
+iPhone or iPad, trigger overboost from the ECU simulator with the permission
+enabled and verify sound while muted, in Focus, and on the lock screen. Repeat
+with Critical Alerts disabled to check the Time Sensitive fallback. Low battery
+voltage remains a warning in both cases.
 
-1. Add `com.apple.developer.usernotifications.critical-alerts = true` to the iPhone entitlement in `ios/Config/TougeDash.entitlements` and `ios/project.yml`. Add it to the Watch target too if Apple grants the entitlement for the Watch app identifier.
-2. Set `TOUGE_DASH_CRITICAL_ALERTS_ENABLED = YES` in `ios/project.yml`.
-3. Regenerate the project with `xcodegen generate --spec ios/project.yml` and refresh the provisioning profile.
-4. Verify the system Critical Alerts consent prompt on a physical device before submitting the build.
+Android uses its high-importance engine alert channel with alarm sound and
+vibration. Delivery follows the app's notification permission, channel
+settings, alarm volume and Do Not Disturb settings on that device.
 
-Apple entitlement request: https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/
-
-## Request prepared on 2026-10-22
-
-Apple Developer → Identifiers → `it.letscode.touge-dash` → Capability Requests
-shows **Critical Alerts: No Requests**. Both the direct request URL and the
-request link for this App ID redirect the currently signed-in App Manager to
-`https://developer.apple.com/unauthorized/`. No request has been submitted.
-Apple requires the Account Holder to submit managed capability requests for an organization; granting Admin access is not sufficient. The Account Holder should open the request link.
-Official role requirement: https://developer.apple.com/help/account/capabilities/capability-requests
-The account also displays a separate license-update notice with an October 29,
-2026 deadline; the Account Holder must handle acceptance. The portal does not
-establish whether that notice is the cause of the request-access denial.
-
-### Text to submit to Apple
+### Entitlement request scope
 
 App: Touge Dash — https://apps.apple.com/app/id6797608558
 Bundle ID: `it.letscode.touge-dash`
