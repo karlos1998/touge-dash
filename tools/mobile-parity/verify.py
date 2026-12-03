@@ -278,6 +278,9 @@ def write_report(output, checks, ios, android, quick):
             "Sesja przy awarii i jednoznacznym 401": (
                 "CloudSessionRefreshTests/testUnavailableServerAndUnexpectedUnauthorizedKeepStoredSession",
                 "CloudSessionRefreshTest/keepsSessionUntilApiExplicitlyRejectsIt"),
+            "CAPTCHA przy niedostępnym serwerze": (
+                "CloudAuthUITests/testPasswordChallengeReportsOfflineFailureAndCanBeCancelled",
+                "CaptchaChallengeDialogTest/offlineChallengeOffersRetryAndDoesNotSubmitOnCancel"),
             "Próg i klasyfikacja alertu silnika": (
                 "IncidentCaptureEngineTests/testNotificationEvaluatorTriggersEveryConfiguredRuleAfterItsDebounce",
                 "EngineAlertNotificationTest/sustainedOverboostPostsAnAlarmButRepeatingOneFrameDoesNot"),

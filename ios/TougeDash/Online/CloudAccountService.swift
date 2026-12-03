@@ -28,6 +28,13 @@ final class CloudAccountService: ObservableObject {
         self.credentialStore = credentialStore
         session = credentialStore.load()
 #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["TOUGE_DASH_LOCAL_UI_TEST"] == "1",
+           let fixtureServer = environment["TOUGE_DASH_LOCAL_UI_TEST_API"] {
+            serverAddress = fixtureServer
+            webAddress = Defaults.productionWebAddress
+            return
+        }
         serverAddress = Self.resolvedAddress(
             UserDefaults.standard.string(forKey: Defaults.serverAddress),
             productionAddress: Defaults.productionServerAddress

@@ -7,7 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,11 +59,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +84,7 @@ import it.letscode.tougedash.di.AppContainer
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -246,11 +252,6 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
         "Google returned an invalid sign-in response. Please try again.",
         "Google zwróciło nieprawidłową odpowiedź logowania. Spróbuj ponownie."
     )
-    val captchaFailure = appText(
-        "Anti-bot verification failed. Please try again.",
-        "Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie."
-    )
-
     val browserFailure = appText(
         "Could not open a browser for sign-in.",
         "Nie udało się otworzyć przeglądarki do logowania."
@@ -288,7 +289,8 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
 
     captchaAction?.let { action ->
         CaptchaChallengeDialog(
-            action = action,
+            url = Uri.parse(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/v1/public/captcha/challenge")
+                .buildUpon().appendQueryParameter("action", action).build(),
             onDismiss = { captchaAction = null },
             onToken = { token ->
                 if (captchaAction == action) {
@@ -300,12 +302,6 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
                             container.authRepository.login(email, password, token)
                         }
                     }
-                }
-            },
-            onError = {
-                if (captchaAction == action) {
-                    captchaAction = null
-                    container.authRepository.reportError(captchaFailure)
                 }
             }
         )
@@ -411,24 +407,41 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
     }
 }
 
+@Composable
+internal fun CaptchaChallengeDialog(url: Uri, onDismiss: () -> Unit, onToken: (String) -> Unit) {
+    var failed by remember(url) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(appText("Security verification", "Weryfikacja bezpieczeństwa")) },
+        text = {
+            if (failed) {
+                Text(appText("Anti-bot verification failed.", "Weryfikacja antybotowa nie powiodła się."))
+            } else {
+                CaptchaChallengeContent(url, onToken = onToken, onError = { failed = true })
+            }
+        },
+        confirmButton = {
+            if (failed) {
+                TextButton(onClick = { failed = false }) { Text(appText("Try again", "Spróbuj ponownie")) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(appText("Cancel", "Anuluj")) }
+        }
+    )
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun CaptchaChallengeDialog(
-    action: String,
-    onDismiss: () -> Unit,
-    onToken: (String) -> Unit,
-    onError: () -> Unit
-) {
+private fun CaptchaChallengeContent(url: Uri, onToken: (String) -> Unit, onError: () -> Unit) {
     val context = LocalContext.current
-    val apiHost = remember { Uri.parse(BuildConfig.API_BASE_URL).host }
-    val url = remember(action) {
-        Uri.parse(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/v1/public/captcha/challenge")
-            .buildUpon()
-            .appendQueryParameter("action", action)
-            .build()
-            .toString()
-    }
-    val webView = remember(action) {
+    val currentTokenCallback by rememberUpdatedState(onToken)
+    val currentErrorCallback by rememberUpdatedState(onError)
+    var active by remember(url) { mutableStateOf(true) }
+    var waitingForPage by remember(url) { mutableStateOf(true) }
+    fun fail() { if (active) currentErrorCallback() }
+
+    val webView = remember(url) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             settings.javaScriptEnabled = true
@@ -438,37 +451,47 @@ private fun CaptchaChallengeDialog(
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            addJavascriptInterface(CaptchaJavascriptBridge(onToken, onError), "CaptchaBridge")
+            addJavascriptInterface(CaptchaJavascriptBridge({ if (active) currentTokenCallback(it) }, ::fail), "CaptchaBridge")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url
-                    return target.scheme != "https" || (target.host != apiHost && target.host != "challenges.cloudflare.com")
+                    val blocked = target.scheme != "https" || (target.host != url.host && target.host != "challenges.cloudflare.com")
+                    if (blocked && request.isForMainFrame) fail()
+                    return blocked
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) fail()
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                    if (request.isForMainFrame) fail()
+                }
+
+                override fun onPageFinished(view: WebView, address: String) {
+                    if (active && address == url.toString()) waitingForPage = false
                 }
             }
-            loadUrl(url)
+            loadUrl(url.toString())
         }
     }
     DisposableEffect(webView) {
         onDispose {
+            active = false
             webView.removeJavascriptInterface("CaptchaBridge")
             webView.destroy()
         }
     }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(appText("Security verification", "Weryfikacja bezpieczeństwa")) },
-        text = {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxWidth().height(190.dp)
-            )
-        },
-        confirmButton = { },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(appText("Cancel", "Anuluj")) }
+    LaunchedEffect(webView, waitingForPage) {
+        if (waitingForPage) {
+            delay(12_000)
+            fail()
         }
-    )
+    }
+    Box(contentAlignment = Alignment.Center) {
+        AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(190.dp))
+        if (waitingForPage) CircularProgressIndicator()
+    }
 }
 
 private class CaptchaJavascriptBridge(

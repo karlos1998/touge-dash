@@ -272,8 +272,10 @@ private struct CloudAuthenticationView: View {
                             .textContentType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .keyboardType(.emailAddress)
+                            .accessibilityIdentifier("auth-email")
                         SecureField(localized(mode == .login ? "Hasło" : "Hasło · minimum 10 znaków"), text: $password)
                             .textContentType(mode == .login ? .password : .newPassword)
+                            .accessibilityIdentifier("auth-password")
                     }
                     .textFieldStyle(CloudTextFieldStyle())
 
@@ -313,6 +315,7 @@ private struct CloudAuthenticationView: View {
                     .tint(.tougeCyan)
                     .foregroundStyle(.black)
                     .disabled(account.isWorking)
+                    .accessibilityIdentifier("auth-password-submit")
 
                     HStack {
                         Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 1)
@@ -329,11 +332,13 @@ private struct CloudAuthenticationView: View {
                     .frame(height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .disabled(account.isWorking)
+                    .accessibilityIdentifier("auth-apple")
 
                     ProviderButton(title: "Kontynuuj przez Google", icon: "G") {
                         Task { await handleWebAuthentication(provider: "google") }
                     }
                     .disabled(account.isWorking)
+                    .accessibilityIdentifier("auth-google")
 
                     if let error = account.lastError {
                         Text(error)
@@ -490,6 +495,7 @@ private struct CloudCaptchaSheet: View {
     let onToken: (String) async -> Void
     @State private var failed = false
     @State private var submitting = false
+    @State private var waitingForPage = true
 
     var body: some View {
         NavigationStack {
@@ -515,8 +521,11 @@ private struct CloudCaptchaSheet: View {
             VStack(spacing: 20) {
                 Text(localized("Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie."))
                     .multilineTextAlignment(.center)
-                Button("Spróbuj ponownie") { failed = false }
-                    .buttonStyle(.borderedProminent)
+                Button("Spróbuj ponownie") {
+                    waitingForPage = true
+                    failed = false
+                }
+                .buttonStyle(.borderedProminent)
             }
             .padding()
         } else {
@@ -526,8 +535,22 @@ private struct CloudCaptchaSheet: View {
                 Task { await onToken(token) }
             }, onError: {
                 if !submitting { failed = true }
+            }, onLoad: {
+                waitingForPage = false
             })
             .frame(height: 180)
+            .overlay {
+                if waitingForPage { ProgressView().allowsHitTesting(false) }
+            }
+            .task(id: waitingForPage) {
+                guard waitingForPage else { return }
+                do {
+                    try await Task.sleep(for: .seconds(12))
+                    if waitingForPage && !submitting { failed = true }
+                } catch {
+                    // The view was dismissed before the page-loading deadline.
+                }
+            }
             .accessibilityLabel("Weryfikacja antybotowa")
             .padding()
         }
@@ -538,9 +561,10 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
     let url: URL
     let onToken: (String) -> Void
     let onError: () -> Void
+    let onLoad: () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(allowedHost: url.host, onToken: onToken, onError: onError)
+        Coordinator(allowedHost: url.host, onToken: onToken, onError: onError, onLoad: onLoad)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -552,7 +576,7 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.navigationDelegate = context.coordinator
-        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
         return webView
     }
 
@@ -560,19 +584,26 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "captcha")
-        webView.stopLoading()
         webView.navigationDelegate = nil
+        webView.stopLoading()
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let allowedHost: String?
         private let onToken: (String) -> Void
         private let onError: () -> Void
+        private let onLoad: () -> Void
 
-        init(allowedHost: String?, onToken: @escaping (String) -> Void, onError: @escaping () -> Void) {
+        init(
+            allowedHost: String?,
+            onToken: @escaping (String) -> Void,
+            onError: @escaping () -> Void,
+            onLoad: @escaping () -> Void
+        ) {
             self.allowedHost = allowedHost
             self.onToken = onToken
             self.onError = onError
+            self.onLoad = onLoad
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -590,6 +621,40 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
             }
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if webView.url?.scheme == "https", webView.url?.host == allowedHost { onLoad() }
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+            reportNavigationError(error)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+            reportNavigationError(error)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            onError()
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationResponse: WKNavigationResponse
+        ) async -> WKNavigationResponsePolicy {
+            if navigationResponse.isForMainFrame,
+               let response = navigationResponse.response as? HTTPURLResponse,
+               response.statusCode >= 400 {
+                onError()
+                return .cancel
+            }
+            return .allow
+        }
+
+        private func reportNavigationError(_ error: any Error) {
+            let error = error as NSError
+            if error.domain != NSURLErrorDomain || error.code != NSURLErrorCancelled { onError() }
+        }
+
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction
@@ -601,6 +666,7 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
                 target.scheme == "https" &&
                     (target.host == allowedHost || target.host == "challenges.cloudflare.com")
             )
+            if !allowed, navigationAction.targetFrame?.isMainFrame == true { onError() }
             return allowed ? .allow : .cancel
         }
     }

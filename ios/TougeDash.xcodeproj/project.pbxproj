@@ -77,6 +77,7 @@
 		D350C1D23C89BA0ACBD9A941 /* TelemetryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4AB235F1E099FCAD2444AEC /* TelemetryController.swift */; };
 		D704435085305FE1920999EF /* WatchTelemetryPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E9597493A5E8B4F4FE0524 /* WatchTelemetryPayload.swift */; };
 		D8CFE42360328B0EEE565637 /* DashboardTemplateControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0995A0CC3CAECAE373495929 /* DashboardTemplateControls.swift */; };
+		DD9F21BE4BBFF3B447A3FB4B /* CloudAuthUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51FDBC2BE0FCCFD7FE4EAA7B /* CloudAuthUITests.swift */; };
 		DE207C288E6A5A8BC5A5F109 /* IncidentCaptureEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC2FC81C9B018C283812A62 /* IncidentCaptureEngineTests.swift */; };
 		DE23EEF71ABEEECFD970D2B8 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC4213DDCC44AD5FCEDBC1F /* AppLocalization.swift */; };
 		DF0EFA5F5E90AC47FB60A2C9 /* DashboardTelemetryBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D8E154F0783092C9E408ED1 /* DashboardTelemetryBuffer.swift */; };
@@ -177,6 +178,7 @@
 		4F897E7BACCFC82DCC47CFE8 /* WatchDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDashboardView.swift; sourceTree = "<group>"; };
 		5040EC799703D53C4627A5F7 /* DashboardTemplateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTemplateTests.swift; sourceTree = "<group>"; };
 		51CF5E36020F583CD54B6762 /* SeventyMaiM300Service.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeventyMaiM300Service.swift; sourceTree = "<group>"; };
+		51FDBC2BE0FCCFD7FE4EAA7B /* CloudAuthUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAuthUITests.swift; sourceTree = "<group>"; };
 		540345614ECEE8151C103CAD /* CloudPasswordPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudPasswordPolicyTests.swift; sourceTree = "<group>"; };
 		61373911C45310F82868CE77 /* WatchTelemetryBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTelemetryBridge.swift; sourceTree = "<group>"; };
 		62B812B8C9EA59F4149D7103 /* VideoOverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoOverlayViews.swift; sourceTree = "<group>"; };
@@ -491,6 +493,7 @@
 		E6998FEBD04592704CD3944E /* TougeDashLocalUITests */ = {
 			isa = PBXGroup;
 			children = (
+				51FDBC2BE0FCCFD7FE4EAA7B /* CloudAuthUITests.swift */,
 				3FCEBF50E5AF422ADE145068 /* VideoEditorUITests.swift */,
 			);
 			path = TougeDashLocalUITests;
@@ -779,6 +782,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DD9F21BE4BBFF3B447A3FB4B /* CloudAuthUITests.swift in Sources */,
 				3C0CCA5863C0018F55361671 /* VideoEditorUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
