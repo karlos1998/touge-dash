@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,7 +132,9 @@ import it.letscode.tougedash.video.OverlayPosition
 import it.letscode.tougedash.video.VideoOverlayElement
 import it.letscode.tougedash.video.VideoOverlayTemplate
 import it.letscode.tougedash.video.VideoOverlayTemplateDefinition
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 import kotlin.math.roundToInt
 import kotlin.math.abs
@@ -141,7 +144,9 @@ fun DriveVideoSection(container: AppContainer, session: DriveSessionEntity, samp
     val videos by container.historyRepository.videos(session.id).collectAsState(initial = emptyList())
     val task by container.videoRepository.task.collectAsState()
     val cameraTask by container.seventyMaiImporter.state.collectAsState()
+    val scope = rememberCoroutineScope()
     var editing by remember(session.id) { mutableStateOf<VideoProjectEntity?>(null) }
+    var openingProject by remember(session.id) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<VideoProjectEntity?>(null) }
     var cameraImport by remember { mutableStateOf(false) }
     var selectedRecordingId by remember { mutableStateOf<String?>(null) }
@@ -149,6 +154,17 @@ fun DriveVideoSection(container: AppContainer, session: DriveSessionEntity, samp
     val external = videos.filter { it.sourceKind != "CAMERA" }
     val selectedRecording = captured.firstOrNull { it.id == selectedRecordingId } ?: captured.firstOrNull()
     val driveDuration = (session.endedAt - session.startedAt).coerceAtLeast(1) / 1000.0
+    fun openEditor(video: VideoProjectEntity) {
+        if (openingProject || editing != null) return
+        openingProject = true
+        scope.launch {
+            try {
+                editing = container.videoRepository.project(video.id)
+            } finally {
+                openingProject = false
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let { container.videoRepository.importFromGallery(session.id, driveDuration, it) }
     }
@@ -162,7 +178,7 @@ fun DriveVideoSection(container: AppContainer, session: DriveSessionEntity, samp
             } else {
                 selectedRecording?.let { recording ->
                     SynchronizedDrivePlayer(recording, session, scrubber, onScrub)
-                    Button(onClick = { editing = recording }, modifier = Modifier.fillMaxWidth()) { Text(appText("Export video", "Eksport filmu")) }
+                    Button(onClick = { openEditor(recording) }, modifier = Modifier.fillMaxWidth()) { Text(appText("Export video", "Eksport filmu")) }
                 }
                 VideoGroup(appText("RECORDINGS", "NAGRANIA"), captured, editing = { selectedRecordingId = it.id }, delete = { deleting = it })
             }
@@ -181,7 +197,7 @@ fun DriveVideoSection(container: AppContainer, session: DriveSessionEntity, samp
             if (external.isEmpty()) {
                 Text(appText("No video edit for this drive yet", "Nie masz jeszcze montażu dla tego przejazdu"), Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
                 Text(appText("Choose a video, match a telemetry fragment and export a copy with a HUD.", "Wybierz film, wskaż odpowiadający mu fragment danych i wyeksportuj gotową kopię z HUD-em."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            } else VideoGroup(appText("VIDEO PROJECTS", "PROJEKTY FILMÓW"), external, editing = { editing = it }, delete = { deleting = it })
+            } else VideoGroup(appText("VIDEO PROJECTS", "PROJEKTY FILMÓW"), external, editing = ::openEditor, delete = { deleting = it })
             Text(appText("A local working copy keeps your project editable. Videos are not uploaded to the cloud.", "Lokalna kopia robocza pozwala wrócić do edycji projektu. Filmy nie trafiają do chmury."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
         if (task.operation != null || task.error != null) VideoSectionPanel(TougeCyan) {
@@ -202,7 +218,7 @@ fun DriveVideoSection(container: AppContainer, session: DriveSessionEntity, samp
             confirmButton = { TextButton(onClick = { container.videoRepository.delete(project); deleting = null }) { Text(appText("Delete", "Usuń"), color = TougeRed) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(appText("Cancel", "Anuluj")) } })
     }
-    editing?.let { project -> VideoAlignmentEditor(project, session, driveDuration, samples, container, { editing = null }, container.videoRepository::update) }
+    editing?.let { project -> VideoAlignmentEditor(project, session, driveDuration, samples, container) { editing = null } }
 }
 
 @Composable
@@ -268,10 +284,12 @@ private fun VideoAlignmentEditor(
     driveDuration: Double,
     samples: List<TelemetrySampleEntity>,
     container: AppContainer,
-    dismiss: () -> Unit,
-    save: (VideoProjectEntity) -> Unit
+    dismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<(() -> Unit)?>(null) }
     val galleryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pendingExport?.invoke()
@@ -298,6 +316,29 @@ private fun VideoAlignmentEditor(
     var elementBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
     val portraitVideo = initial.pixelHeight > initial.pixelWidth
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
+
+    fun saveProject(afterSave: (VideoProjectEntity) -> Unit = { dismiss() }) {
+        if (saving) return
+        val project = value.copy(
+            overlayTemplateId = templateId,
+            overlayDefinitionJson = container.json.encodeToString(overlayDefinition)
+        )
+        saving = true
+        saveFailed = false
+        scope.launch {
+            try {
+                container.videoRepository.update(project)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                saveFailed = true
+                return@launch
+            } finally {
+                saving = false
+            }
+            afterSave(project)
+        }
+    }
     LaunchedEffect(templates, templateId) {
         (templates.firstOrNull { it.entity.id == templateId } ?: templates.firstOrNull())?.let {
             if (templateId != it.entity.id) {
@@ -710,7 +751,7 @@ private fun VideoAlignmentEditor(
                 }
     }
     Dialog(
-        onDismissRequest = dismiss,
+        onDismissRequest = { if (!saving) dismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         val dialogView = androidx.compose.ui.platform.LocalView.current
@@ -727,12 +768,12 @@ private fun VideoAlignmentEditor(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = dismiss) { Icon(Icons.Default.Close, appText("Close", "Zamknij")) }
+                    IconButton(onClick = dismiss, enabled = !saving) { Icon(Icons.Default.Close, appText("Close", "Zamknij")) }
                     Column(Modifier.weight(1f)) {
                         Text(appText("VIDEO + TELEMETRY", "WIDEO + TELEMETRIA"), color = TougeCyan, fontSize = 9.sp, fontWeight = FontWeight.Black)
                         Text(appText("Align and arrange HUD", "Dopasuj film i ustaw HUD"), fontWeight = FontWeight.Black)
                     }
-                    TextButton(onClick = { save(value.copy(overlayTemplateId = templateId, overlayDefinitionJson = container.json.encodeToString(overlayDefinition))); dismiss() }) {
+                    TextButton(onClick = { saveProject() }, enabled = !saving) {
                         Text(appText("Save", "Zapisz"))
                     }
                 }
@@ -751,27 +792,38 @@ private fun VideoAlignmentEditor(
                         }
                     }
                 }
+                if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (saveFailed) Text(
+                    appText("Could not save the project. Try again.", "Nie udało się zapisać projektu. Spróbuj ponownie."),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.error
+                )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { save(value.copy(overlayTemplateId = templateId, overlayDefinitionJson = container.json.encodeToString(overlayDefinition))); dismiss() },
+                        onClick = { saveProject() },
+                        enabled = !saving,
                         modifier = Modifier.weight(1f)
                     ) { Text(appText("Save project", "Zapisz projekt")) }
                     Button(
                         onClick = {
-                            val exportValue = value.copy(overlayTemplateId = templateId, overlayDefinitionJson = container.json.encodeToString(overlayDefinition))
-                            save(exportValue)
-                            val begin = {
-                                container.videoRepository.export(exportValue, samples, overlayDefinition, addsOverlay, exportQuality, session.startedAt)
-                                dismiss()
+                            val hud = overlayDefinition
+                            val includesHud = addsOverlay
+                            val quality = exportQuality
+                            saveProject { exportValue ->
+                                val begin = {
+                                    container.videoRepository.export(exportValue, samples, hud, includesHud, quality, session.startedAt)
+                                    dismiss()
+                                }
+                                if (android.os.Build.VERSION.SDK_INT < 29 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    pendingExport = begin
+                                    galleryPermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                } else begin()
                             }
-                            if (android.os.Build.VERSION.SDK_INT < 29 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                pendingExport = begin
-                                galleryPermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            } else begin()
                         },
+                        enabled = !saving,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Download, null)

@@ -73,6 +73,7 @@ interface TougeDashDao {
     @Query("SELECT * FROM alert_configurations WHERE vehicleHardwareId = :hardwareId") suspend fun alertConfigurationOnce(hardwareId: String): AlertConfigurationEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertVideo(value: VideoProjectEntity)
+    @Query("SELECT * FROM video_projects WHERE id = :id") suspend fun videoOnce(id: String): VideoProjectEntity?
     @Query("SELECT * FROM video_projects ORDER BY createdAt DESC") fun videos(): Flow<List<VideoProjectEntity>>
     @Query("SELECT * FROM video_projects WHERE sessionId = :sessionId ORDER BY createdAt DESC") fun videos(sessionId: String): Flow<List<VideoProjectEntity>>
     @Query("SELECT * FROM video_projects WHERE sessionId = :sessionId ORDER BY createdAt DESC") suspend fun videosOnce(sessionId: String): List<VideoProjectEntity>

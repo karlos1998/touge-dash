@@ -71,8 +71,8 @@ class AndroidParityUiTest {
         compose.onNodeWithText("NAGRANIA Z APLIKACJI").assertExists()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("ui-parity-drive.mp4").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("ui-parity-drive.mp4").performScrollTo().performClick()
-        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         screenshot("android-editor-portrait")
         compose.onNodeWithContentDescription("Dodaj widget").performClick()
         compose.onNodeWithText("Data i czas telemetrii").performClick()
@@ -96,8 +96,8 @@ class AndroidParityUiTest {
         InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(500, 5_000)
         compose.waitUntil(10_000) { compose.onAllNodesWithText("ui-parity-drive.mp4").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("ui-parity-drive.mp4").performScrollTo().performClick()
-        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         screenshot("android-editor-reopened")
     }
 
@@ -114,8 +114,8 @@ class AndroidParityUiTest {
         compose.onNodeWithText("Porównanie iOS / Android").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("ui-parity-drive.mp4").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("ui-parity-drive.mp4").performScrollTo().performClick()
-        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("hud-preview").assertIsDisplayed()
         compose.waitUntil(10_000) { compose.onNodeWithTag("hud-widget-BAR-RPM").isDisplayed() }
         // Start on the exposed left side, away from the digital widgets above the bar.
         compose.onNodeWithTag("hud-widget-BAR-RPM").performTouchInput {
@@ -162,9 +162,7 @@ class AndroidParityUiTest {
         compose.onNodeWithTag("video-widget-scale").assertTextEquals("110%")
         screenshot("android-editor-trim-and-hud")
         compose.onNodeWithText("Zapisz projekt").performClick()
-        compose.waitUntil(10_000) {
-            runBlocking { container.dao.videosOnce(SESSION).first { it.id == PROJECT }.videoTrimStartSeconds > 0 }
-        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("video-trim-range").fetchSemanticsNodes().isEmpty() }
         openEditor.performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("video-ready").fetchSemanticsNodes().isNotEmpty() }
         range.assertTextEquals(selected.single().text)

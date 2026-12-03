@@ -172,7 +172,9 @@ class VideoRepository(
         }
     }
 
-    fun update(project: VideoProjectEntity) { scope.launch { dao.upsertVideo(project) } }
+    suspend fun update(project: VideoProjectEntity) { dao.upsertVideo(project) }
+
+    suspend fun project(id: String): VideoProjectEntity? = dao.videoOnce(id)
 
     fun registerCameraRecording(sessionId: String, file: File, cameraName: String, hasAudio: Boolean, startedAtMillis: Long = System.currentTimeMillis()) {
         scope.launch(Dispatchers.IO) {
