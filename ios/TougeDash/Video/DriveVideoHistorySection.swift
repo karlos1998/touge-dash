@@ -839,6 +839,15 @@ private struct DriveVideoExportSheet: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    exportStatus
+                    exportButton
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             .background(DashboardBackground())
             .navigationTitle(localized("Eksport filmu"))
             .navigationBarTitleDisplayMode(.inline)
@@ -899,8 +908,6 @@ private struct DriveVideoExportSheet: View {
             }
             synchronizationEditor
             exportOptions
-            exportStatus
-            exportButton
             Text(localized("Oryginalny film pozostaje wyłącznie na tym urządzeniu. Eksport tworzy kopię w aplikacji Zdjęcia; Touge Dash nie wysyła nagrania na serwer."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -1166,7 +1173,8 @@ private struct DriveVideoExportSheet: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(.tougeCyan)
-        .disabled(exporter.state.isWorking)
+        .disabled(exporter.state.isWorking || player == nil || selectedExportDuration <= 0)
+        .accessibilityIdentifier("video-export")
     }
 
     private var exportRangeSelector: some View {
@@ -1399,7 +1407,9 @@ private struct DriveVideoExportSheet: View {
             get: { alignment.telemetryStartSeconds },
             set: { newValue in
                 alignment.telemetryStartSeconds = min(max(0, newValue), max(0, telemetryDuration - alignment.duration))
-                resetPreview(seeksVideo: false)
+                previewTelemetryTime = session.startedAt.addingTimeInterval(
+                    alignment.telemetryStartSeconds + previewRelativeSeconds
+                )
             }
         )
     }
@@ -1554,10 +1564,6 @@ private struct DriveVideoExportSheet: View {
     }
 
     private func resetPreview() {
-        resetPreview(seeksVideo: true)
-    }
-
-    private func resetPreview(seeksVideo: Bool) {
         player?.pause()
         isPreviewPlaying = false
         playsSelectedExportRange = true
@@ -1565,7 +1571,7 @@ private struct DriveVideoExportSheet: View {
         previewTelemetryTime = session.startedAt.addingTimeInterval(
             alignment.telemetryStartSeconds + exportRangeStart
         )
-        if seeksVideo { seekPreview(to: alignment.videoStartSeconds + exportRangeStart) }
+        seekPreview(to: alignment.videoStartSeconds + exportRangeStart)
     }
 
     @ViewBuilder

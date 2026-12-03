@@ -23,6 +23,7 @@ final class VideoEditorUITests: XCTestCase {
         edit.tap()
         let track = app.descendants(matching: .any)["video-trim-track"].firstMatch
         XCTAssertTrue(track.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["video-export"].isHittable)
         let range = app.staticTexts["video-trim-range"]
         let wholeClip = range.label
         track.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.5)).tap()
@@ -40,6 +41,7 @@ final class VideoEditorUITests: XCTestCase {
         XCTAssertTrue(enlarge.exists)
         enlarge.tap()
         XCTAssertEqual(app.staticTexts["video-widget-scale"].label, "110%")
+        XCTAssertTrue(app.buttons["video-export"].isHittable)
         attach("ios-editor-portrait")
         device.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["video-add-widget"].waitForExistence(timeout: 8))
