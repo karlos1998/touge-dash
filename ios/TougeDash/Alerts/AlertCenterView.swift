@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AlertCenterView: View {
+    @Environment(\.openURL) private var openURL
     @ObservedObject private var cloudSync: CloudSyncManager
     @ObservedObject private var store: VehicleAlertRuleStore
     @State private var draft: VehicleAlertRules
@@ -25,6 +26,13 @@ struct AlertCenterView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header
+                    Button {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    } label: {
+                        Label(localized("Ustawienia powiadomień"), systemImage: "bell.badge")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                     if let conflict = record.conflict {
                         conflictBanner(conflict)
                     }

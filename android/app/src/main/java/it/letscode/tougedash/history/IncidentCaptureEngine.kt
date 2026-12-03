@@ -62,28 +62,32 @@ class IncidentCaptureEngine(
     private val candidates = mutableMapOf<IncidentKind, Long>()
     private val lastAlerts = mutableMapOf<IncidentKind, Long>()
     private val captures = mutableMapOf<IncidentKind, Capture>()
+    private var lastEvaluatedFrameAt = 0L
     var rules = VehicleAlertRules()
 
     suspend fun record(vehicleId: String, sessionId: String?, snapshot: TelemetrySnapshot, location: RecordedLocation? = null, now: Long = System.currentTimeMillis()) {
         if (sessionId == null) return
-        val point = snapshot.toCaptured(now, location)
-        ring += point
-        while (ring.size > preSeconds * sampleRate) ring.removeFirst()
-        captures.values.forEach {
-            it.points += point
-            if (it.conditionEndedAt == null && !isActive(it.match.kind, snapshot)) it.conditionEndedAt = now
-        }
-
-        matches(snapshot).forEach { match ->
-            val activeSince = if (isActive(match.kind, snapshot)) candidates.getOrPut(match.kind) { now } else null
-            if (activeSince == null) candidates.remove(match.kind)
-            val cooldownReady = now - (lastAlerts[match.kind] ?: 0L) >= rules.cooldownSeconds * 1_000L
-            if (activeSince != null && now - activeSince >= (match.duration * 1_000).toLong() && cooldownReady && match.kind !in captures) {
-                val capture = Capture(match, now, activeSince, null, ring.toMutableList())
-                captures[match.kind] = capture
-                lastAlerts[match.kind] = now
-                alertSink(ActiveAlert(match.kind, match.severity, now, match.value, match.threshold, match.unit))
+        val sampleIsFresh = now - snapshot.updatedAt in 0 until 2_500
+        if (sampleIsFresh) {
+            val point = snapshot.toCaptured(now, location)
+            ring += point
+            while (ring.size > preSeconds * sampleRate) ring.removeFirst()
+            captures.values.forEach {
+                it.points += point
+                if (it.conditionEndedAt == null && !isActive(it.match.kind, snapshot)) it.conditionEndedAt = now
             }
+        } else {
+            candidates.clear()
+            captures.values.forEach { capture ->
+                if (capture.conditionEndedAt == null) {
+                    capture.conditionEndedAt = maxOf(capture.triggeredAt, lastEvaluatedFrameAt)
+                }
+            }
+        }
+        if (sampleIsFresh && snapshot.updatedAt > lastEvaluatedFrameAt) {
+            if (snapshot.updatedAt - lastEvaluatedFrameAt >= 2_500) candidates.clear()
+            lastEvaluatedFrameAt = snapshot.updatedAt
+            evaluateFrame(snapshot, now)
         }
 
         val completed = captures.filterValues { now - it.triggeredAt >= postSeconds * 1_000L }.toMap()
@@ -93,9 +97,28 @@ class IncidentCaptureEngine(
         }
     }
 
+    private fun evaluateFrame(snapshot: TelemetrySnapshot, now: Long) {
+        val matches = matches(snapshot).filter { isActive(it.kind, snapshot) }
+        candidates.keys.retainAll(matches.map { it.kind }.toSet())
+        matches.forEach { match ->
+            val activeSince = candidates.getOrPut(match.kind) { snapshot.updatedAt }
+            val cooldownReady = now - (lastAlerts[match.kind] ?: 0L) >= rules.cooldownSeconds * 1_000L
+            if (snapshot.updatedAt - activeSince >= (match.duration * 1_000).toLong() &&
+                cooldownReady && match.kind !in captures
+            ) {
+                captures[match.kind] = Capture(match, now, activeSince, null, ring.toMutableList())
+                lastAlerts[match.kind] = now
+                alertSink(ActiveAlert(match.kind, match.severity, now, match.value, match.threshold, match.unit))
+            }
+        }
+    }
+
     suspend fun finish(vehicleId: String, sessionId: String?) {
         if (sessionId != null) captures.values.toList().forEach { persist(vehicleId, sessionId, it) }
-        captures.clear(); candidates.clear(); ring.clear()
+        captures.clear()
+        candidates.clear()
+        ring.clear()
+        lastEvaluatedFrameAt = 0
     }
 
     private suspend fun persist(vehicleId: String, sessionId: String, capture: Capture) {

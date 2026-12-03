@@ -6,12 +6,19 @@ confirmed critical engine alerts use the system critical sound. With that
 permission disabled, they use Time Sensitive notifications. The companion
 Watch uses its existing notification settings.
 
-For the next signed release, refresh the provisioning profile and verify the
-Critical Alerts entitlement in both the profile and signed app. On a physical
-iPhone or iPad, trigger overboost from the ECU simulator with the permission
-enabled and verify sound while muted, in Focus, and on the lock screen. Repeat
-with Critical Alerts disabled to check the Time Sensitive fallback. Low battery
-voltage remains a warning in both cases.
+Before signing, check `it.letscode.touge-dash` in Apple Developer under
+**Certificates, Identifiers & Profiles → Identifiers**. Check **Capability
+Requests**, enable **Critical Alerts** on the App ID, and refresh the
+provisioning profiles. Verify that both the profile and signed app contain
+`com.apple.developer.usernotifications.critical-alerts`.
+
+On a physical iPhone or iPad, trigger overboost from the ECU simulator with
+the permission enabled and verify sound while muted, in Focus, and on the lock
+screen. Repeat with Critical Alerts disabled to check the Time Sensitive
+fallback. Open the system permission screen from **Notification settings** in
+the app's Alert Center. Low battery voltage remains a warning in both cases.
+
+[Apple Developer: enable an approved capability](https://developer.apple.com/help/account/capabilities/capability-requests/#enable-a-capability)
 
 Android uses its high-importance engine alert channel with alarm sound and
 vibration. Delivery follows the app's notification permission, channel

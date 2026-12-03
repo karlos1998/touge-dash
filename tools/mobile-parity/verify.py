@@ -37,10 +37,11 @@ def run(command, log, *, cwd=ROOT, env=None):
 
 def iphone(requested):
     runtimes = json.loads(capture("xcrun", "simctl", "list", "devices", "available", "-j"))["devices"]
-    phones = [device for runtime, devices in reversed(list(runtimes.items()))
-              if runtime.split(".iOS-")[-1].split("-")[0].isdigit()
-              and int(runtime.split(".iOS-")[-1].split("-")[0]) >= 26
-              for device in devices if device["name"].startswith("iPhone")]
+    phones = []
+    for runtime, devices in reversed(list(runtimes.items())):
+        version = re.search(r"\.iOS-(\d+)", runtime)
+        if version and int(version[1]) >= 26:
+            phones.extend(device for device in devices if device["name"].startswith("iPhone"))
     if requested:
         phones = [device for device in phones if device["udid"] == requested]
     if not phones:
@@ -277,6 +278,9 @@ def write_report(output, checks, ios, android, quick):
             "Sesja przy awarii i jednoznacznym 401": (
                 "CloudSessionRefreshTests/testUnavailableServerAndUnexpectedUnauthorizedKeepStoredSession",
                 "CloudSessionRefreshTest/keepsSessionUntilApiExplicitlyRejectsIt"),
+            "Próg i klasyfikacja alertu silnika": (
+                "IncidentCaptureEngineTests/testNotificationEvaluatorTriggersEveryConfiguredRuleAfterItsDebounce",
+                "EngineAlertNotificationTest/sustainedOverboostPostsAnAlarmButRepeatingOneFrameDoesNot"),
             "Odrzucenie wygasłej sesji": (
                 "CloudSessionRefreshTests/testConfirmedInvalidRefreshTokenClearsStoredSession",
                 "CloudSessionRefreshTest/keepsSessionUntilApiExplicitlyRejectsIt"),

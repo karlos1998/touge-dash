@@ -34,6 +34,11 @@ class EngineAlertNotifier(private val context: Context) {
         )
     }
 
+    fun settingsIntent(): Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     fun show(alert: ActiveAlert) {
         val critical = alert.severity == IncidentSeverity.CRITICAL
         val intent = PendingIntent.getActivity(

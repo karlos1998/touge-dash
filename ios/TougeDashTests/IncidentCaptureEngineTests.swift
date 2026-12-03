@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import TougeDash
 
@@ -31,6 +32,27 @@ final class IncidentCaptureEngineTests: XCTestCase {
             )
             XCTAssertEqual(result.triggered.map(\.kind), [kind], "Missing notification for \(kind)")
             XCTAssertEqual(result.active.map(\.kind), [kind])
+        }
+    }
+
+    func testCriticalNotificationLevelRequiresCriticalSeverityAndPermission() {
+        XCTAssertEqual(
+            EngineAlertManager.interruptionLevel(isCritical: true, criticalAlertsEnabled: true, permission: .enabled),
+            .critical
+        )
+        let fallbackCases: [(Bool, Bool, UNNotificationSetting)] = [
+            (false, true, .enabled),
+            (true, false, .enabled),
+            (true, true, .disabled),
+            (true, true, .notSupported)
+        ]
+        for (isCritical, buildEnabled, permission) in fallbackCases {
+            XCTAssertEqual(
+                EngineAlertManager.interruptionLevel(
+                    isCritical: isCritical, criticalAlertsEnabled: buildEnabled, permission: permission
+                ),
+                .timeSensitive
+            )
         }
     }
 

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,7 @@ import java.util.Date
 
 @Composable
 fun AlertsScreen(container: AppContainer, connectedHardwareId: String?) {
+    val context = LocalContext.current
     val vehicles by container.dao.vehicles().collectAsState(initial = emptyList())
     var selectedHardwareId by remember { mutableStateOf(connectedHardwareId ?: "local-default") }
     LaunchedEffect(connectedHardwareId, vehicles) {
@@ -71,6 +73,9 @@ fun AlertsScreen(container: AppContainer, connectedHardwareId: String?) {
             Text(appText("ENGINE PROTECTION", "OCHRONA SILNIKA"), color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(appText("Alert center", "Centrum alertów"), fontSize = 34.sp, fontWeight = FontWeight.Black)
             Text(appText("Limits are assigned to this vehicle and work offline while a drive is being recorded.", "Progi są przypisane do tego auta i działają offline podczas zapisu przejazdu."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { context.startActivity(container.alertNotifier.settingsIntent()) }) {
+                Text(appText("Notification settings", "Ustawienia powiadomień"))
+            }
         }
         conflict?.let { remote ->
             item {

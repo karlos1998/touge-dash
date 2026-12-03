@@ -169,13 +169,12 @@ final class EngineAlertManager: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = localized(isCritical ? "Touge Dash — krytyczny alert silnika" : "Touge Dash — ostrzeżenie silnika")
         content.body = warningDescription(for: events)
-        if isCritical, criticalAlertsEnabled, settings.criticalAlertSetting == .enabled {
-            content.sound = .defaultCritical
-            content.interruptionLevel = .critical
-        } else {
-            content.sound = .default
-            content.interruptionLevel = .timeSensitive
-        }
+        content.interruptionLevel = Self.interruptionLevel(
+            isCritical: isCritical,
+            criticalAlertsEnabled: criticalAlertsEnabled,
+            permission: settings.criticalAlertSetting
+        )
+        content.sound = content.interruptionLevel == .critical ? .defaultCritical : .default
         content.relevanceScore = 1
         content.threadIdentifier = "touge-dash-engine-alerts"
         content.userInfo = ["alertEventIds": events.map(\.id.uuidString)]
@@ -186,6 +185,14 @@ final class EngineAlertManager: NSObject, UNUserNotificationCenterDelegate {
         } catch {
             PerformanceDiagnostics.shared.event("engine-alert notification-delivery-failed")
         }
+    }
+
+    nonisolated static func interruptionLevel(
+        isCritical: Bool,
+        criticalAlertsEnabled: Bool,
+        permission: UNNotificationSetting
+    ) -> UNNotificationInterruptionLevel {
+        isCritical && criticalAlertsEnabled && permission == .enabled ? .critical : .timeSensitive
     }
 
     private func warningDescription(for events: [EngineAlertEvent]) -> String {
