@@ -82,28 +82,15 @@ final class CloudAccountService: ObservableObject {
         return components.url
     }
 
-    func signInWithApple(
-        identityToken: String,
-        displayName: String?,
-        captchaToken: String,
-        captchaAction: String
-    ) async -> Bool {
+    func signInWithApple(identityToken: String, displayName: String?) async -> Bool {
         struct SocialRequest: Encodable {
             let provider: String
             let token: String
             let displayName: String?
-            let captchaToken: String
-            let captchaAction: String
         }
         return await authenticate(
             endpoint: "/api/v1/auth/social",
-            body: SocialRequest(
-                provider: "APPLE",
-                token: identityToken,
-                displayName: displayName,
-                captchaToken: captchaToken,
-                captchaAction: captchaAction
-            )
+            body: SocialRequest(provider: "APPLE", token: identityToken, displayName: displayName)
         )
     }
 

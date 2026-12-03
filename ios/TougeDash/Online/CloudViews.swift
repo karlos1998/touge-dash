@@ -218,6 +218,15 @@ struct CloudSyncCard: View {
 private struct CloudAuthenticationView: View {
     enum Mode { case login, register }
 
+    private struct CaptchaSubmission: Identifiable {
+        let id = UUID()
+        let url: URL
+        let mode: Mode
+        let email: String
+        let password: String
+        let displayName: String
+    }
+
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var account: CloudAccountService
     let onAuthenticated: () -> Void
@@ -226,8 +235,7 @@ private struct CloudAuthenticationView: View {
     @State private var password = ""
     @State private var displayName = ""
     @State private var formError: String?
-    @State private var captchaToken: String?
-    @State private var captchaRevision = UUID()
+    @State private var captchaSubmission: CaptchaSubmission?
 #if DEBUG
     @State private var showingServer = false
 #endif
@@ -273,24 +281,6 @@ private struct CloudAuthenticationView: View {
                         passwordStatus
                     }
 
-                    if let url = account.captchaChallengeURL(action: mode == .login ? "login" : "register") {
-                        CaptchaChallengeWebView(
-                            url: url,
-                            onToken: {
-                                captchaToken = $0
-                                formError = nil
-                            },
-                            onError: {
-                                captchaToken = nil
-                                formError = localized("Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie.")
-                            }
-                        )
-                        .id(captchaRevision)
-                        .frame(height: 130)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .accessibilityLabel("Weryfikacja antybotowa")
-                    }
-
                     if let formError {
                         Text(formError)
                             .font(.caption.weight(.semibold))
@@ -304,28 +294,14 @@ private struct CloudAuthenticationView: View {
                             return
                         }
                         formError = nil
-                        guard let captchaToken else {
-                            formError = localized("Potwierdź, że nie jesteś robotem.")
+                        account.clearError()
+                        guard let url = account.captchaChallengeURL(action: mode == .login ? "login" : "register") else {
+                            formError = CloudAPIError.invalidServerAddress.localizedDescription
                             return
                         }
-                        Task {
-                            let success = if mode == .login {
-                                await account.login(email: email, password: password, captchaToken: captchaToken)
-                            } else {
-                                await account.register(
-                                    email: email,
-                                    password: password,
-                                    displayName: displayName,
-                                    captchaToken: captchaToken
-                                )
-                            }
-                            if success {
-                                onAuthenticated()
-                            } else {
-                                self.captchaToken = nil
-                                captchaRevision = UUID()
-                            }
-                        }
+                        captchaSubmission = CaptchaSubmission(
+                            url: url, mode: mode, email: email, password: password, displayName: displayName
+                        )
                     } label: {
                         Text(localized(account.isWorking ? "ŁĄCZĘ…" : mode == .login ? "ZALOGUJ" : "UTWÓRZ KONTO"))
                             .font(.system(size: 12, weight: .black))
@@ -336,7 +312,7 @@ private struct CloudAuthenticationView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.tougeCyan)
                     .foregroundStyle(.black)
-                    .disabled(account.isWorking || captchaToken == nil)
+                    .disabled(account.isWorking)
 
                     HStack {
                         Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 1)
@@ -352,11 +328,12 @@ private struct CloudAuthenticationView: View {
                     .signInWithAppleButtonStyle(.white)
                     .frame(height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .disabled(account.isWorking || captchaToken == nil)
+                    .disabled(account.isWorking)
 
                     ProviderButton(title: "Kontynuuj przez Google", icon: "G") {
                         Task { await handleWebAuthentication(provider: "google") }
                     }
+                    .disabled(account.isWorking)
 
                     if let error = account.lastError {
                         Text(error)
@@ -405,10 +382,26 @@ private struct CloudAuthenticationView: View {
         .onChange(of: mode) {
             password = ""
             formError = nil
-            captchaToken = nil
-            captchaRevision = UUID()
             account.clearError()
         }
+        .sheet(item: $captchaSubmission) { submission in
+            CloudCaptchaSheet(url: submission.url) { token in
+                await submit(submission, token: token)
+            }
+        }
+    }
+
+    private func submit(_ submission: CaptchaSubmission, token: String) async {
+        let success = if submission.mode == .login {
+            await account.login(email: submission.email, password: submission.password, captchaToken: token)
+        } else {
+            await account.register(
+                email: submission.email, password: submission.password,
+                displayName: submission.displayName, captchaToken: token
+            )
+        }
+        captchaSubmission = nil
+        if success { onAuthenticated() }
     }
 
     private var validationMessage: String? {
@@ -460,30 +453,20 @@ private struct CloudAuthenticationView: View {
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {
         do {
-            guard let captchaToken else {
-                formError = localized("Potwierdź, że nie jesteś robotem.")
-                return
-            }
-            guard case .success(let authorization) = result,
-                  let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+            let authorization = try result.get()
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = credential.identityToken,
                   let token = String(data: tokenData, encoding: .utf8) else {
                 throw CloudAPIError.invalidResponse
             }
             let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-            if await account.signInWithApple(
-                identityToken: token,
-                displayName: name,
-                captchaToken: captchaToken,
-                captchaAction: mode == .login ? "login" : "register"
-            ), account.isAuthenticated {
+            if await account.signInWithApple(identityToken: token, displayName: name) {
                 onAuthenticated()
-            } else {
-                self.captchaToken = nil
-                captchaRevision = UUID()
             }
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            return
         } catch {
-            account.clearError()
+            account.report(error)
         }
     }
 
@@ -497,6 +480,56 @@ private struct CloudAuthenticationView: View {
             return
         } catch {
             account.report(error)
+        }
+    }
+}
+
+private struct CloudCaptchaSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let url: URL
+    let onToken: (String) async -> Void
+    @State private var failed = false
+    @State private var submitting = false
+
+    var body: some View {
+        NavigationStack {
+            challenge
+                .navigationTitle("Weryfikacja antybotowa")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Anuluj") { dismiss() }
+                            .disabled(submitting)
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(submitting)
+    }
+
+    @ViewBuilder private var challenge: some View {
+        if submitting {
+            ProgressView(localized("ŁĄCZĘ…"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if failed {
+            VStack(spacing: 20) {
+                Text(localized("Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie."))
+                    .multilineTextAlignment(.center)
+                Button("Spróbuj ponownie") { failed = false }
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding()
+        } else {
+            CaptchaChallengeWebView(url: url, onToken: { token in
+                guard !submitting, !failed else { return }
+                submitting = true
+                Task { await onToken(token) }
+            }, onError: {
+                if !submitting { failed = true }
+            })
+            .frame(height: 180)
+            .accessibilityLabel("Weryfikacja antybotowa")
+            .padding()
         }
     }
 }
@@ -543,6 +576,8 @@ private struct CaptchaChallengeWebView: UIViewRepresentable {
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.host == allowedHost else { return }
             guard let payload = message.body as? [String: Any],
                   let type = payload["type"] as? String else {
                 onError()

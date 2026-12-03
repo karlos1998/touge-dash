@@ -238,7 +238,7 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
     var name by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var googleWorking by remember { mutableStateOf(false) }
-    var captchaPurpose by remember { mutableStateOf<String?>(null) }
+    var captchaAction by remember { mutableStateOf<String?>(null) }
     val validEmail = email.contains('@') && email.substringAfter('@').contains('.')
     val validPassword = if (register) password.length in 10..72 && password.any(Char::isLetter) && password.any(Char::isDigit) else password.isNotEmpty()
     val canSubmit = !working && validEmail && validPassword && (!register || name.isNotBlank())
@@ -251,7 +251,16 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
         "Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie."
     )
 
-    val completeGoogleLogin: (String, String) -> Unit = { captchaToken, captchaAction ->
+    val browserFailure = appText(
+        "Could not open a browser for sign-in.",
+        "Nie udało się otworzyć przeglądarki do logowania."
+    )
+    val openProviderInBrowser: (String) -> Unit = { provider ->
+        runCatching { openWebSignIn(context, provider) }
+            .onFailure { container.authRepository.reportError(browserFailure) }
+    }
+
+    val completeGoogleLogin: () -> Unit = {
         scope.launch {
             googleWorking = true
             try {
@@ -262,9 +271,7 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
                     error("Unsupported Google credential")
                 }
                 val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                if (container.authRepository.social("GOOGLE", idToken, captchaToken, captchaAction)) {
-                    container.cloudSyncRepository.schedule()
-                }
+                container.authRepository.social("GOOGLE", idToken)
             } catch (_: GetCredentialCancellationException) {
                 // Closing the Google account chooser is an intentional cancellation.
             } catch (_: GoogleIdTokenParsingException) {
@@ -272,36 +279,34 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
             } catch (_: Exception) {
                 // Devices without a usable Credential Manager can finish the same
                 // secure flow in the browser and return through the app deep link.
-                openGoogleWebFallback(context)
+                openProviderInBrowser("google")
             } finally {
                 googleWorking = false
             }
         }
     }
 
-    captchaPurpose?.let { purpose ->
-        val action = if (purpose == "register" || purpose == "google" && register) "register" else "login"
+    captchaAction?.let { action ->
         CaptchaChallengeDialog(
             action = action,
-            onDismiss = { captchaPurpose = null },
+            onDismiss = { captchaAction = null },
             onToken = { token ->
-                captchaPurpose = null
-                if (purpose == "google") {
-                    completeGoogleLogin(token, action)
-                } else {
+                if (captchaAction == action) {
+                    captchaAction = null
                     scope.launch {
-                        val success = if (purpose == "register") {
+                        if (action == "register") {
                             container.authRepository.register(email, password, name, token)
                         } else {
                             container.authRepository.login(email, password, token)
                         }
-                        if (success) container.cloudSyncRepository.schedule()
                     }
                 }
             },
             onError = {
-                captchaPurpose = null
-                container.authRepository.reportError(captchaFailure)
+                if (captchaAction == action) {
+                    captchaAction = null
+                    container.authRepository.reportError(captchaFailure)
+                }
             }
         )
     }
@@ -350,7 +355,10 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
 
         Button(
             enabled = canSubmit,
-            onClick = { captchaPurpose = if (register) "register" else "login" },
+            onClick = {
+                container.authRepository.clearError()
+                captchaAction = if (register) "register" else "login"
+            },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = CutCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
@@ -369,7 +377,7 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
         }
 
         Button(
-            onClick = { captchaPurpose = "google" },
+            onClick = completeGoogleLogin,
             enabled = !working && !googleWorking,
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = CutCornerShape(9.dp),
@@ -381,6 +389,15 @@ private fun SignedOutForm(container: AppContainer, working: Boolean) {
                 if (googleWorking) appText("OPENING GOOGLE…", "OTWIERANIE GOOGLE…") else appText("Continue with Google", "Kontynuuj przez Google"),
                 fontWeight = FontWeight.Bold
             )
+        }
+
+        OutlinedButton(
+            onClick = { openProviderInBrowser("apple") },
+            enabled = !working && !googleWorking,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = CutCornerShape(9.dp)
+        ) {
+            Text(appText("Continue with Apple", "Kontynuuj przez Apple"), fontWeight = FontWeight.Bold)
         }
 
         Text(
@@ -471,9 +488,9 @@ private class CaptchaJavascriptBridge(
     }
 }
 
-private fun openGoogleWebFallback(context: android.content.Context) {
+private fun openWebSignIn(context: android.content.Context, provider: String) {
     val auth = Uri.parse(BuildConfig.WEB_BASE_URL + "/auth").buildUpon()
-        .appendQueryParameter("provider", "google")
+        .appendQueryParameter("provider", provider)
         .appendQueryParameter("mobileReturn", "tougedash://auth")
         .build()
     context.startActivity(Intent(Intent.ACTION_VIEW, auth))
