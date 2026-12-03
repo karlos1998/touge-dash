@@ -186,6 +186,10 @@ targets:
     platform: iOS
     sources:
       - path: TougeDashTests
+      - path: ../android/app/src/androidTest/assets/parity-drive.mp4
+        buildPhase: resources
+      - path: ../android/app/src/androidTest/assets/parity-export.json
+        buildPhase: resources
     dependencies:
       - target: TougeDash
     settings:

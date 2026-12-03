@@ -1,0 +1,10 @@
+{
+  "videoStartSeconds": 3.0,
+  "telemetryStartSeconds": 5.0,
+  "durationSeconds": 4.0,
+  "originEpochSeconds": 1800000000,
+  "sampleIntervalMillis": 100,
+  "sampleCount": 121,
+  "initialSpeedKph": 30.0,
+  "speedStepKph": 1.0
+}

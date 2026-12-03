@@ -16,6 +16,7 @@ import it.letscode.tougedash.ui.*
 import it.letscode.tougedash.ui.theme.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import org.junit.*
 import org.junit.Assert.*
@@ -133,6 +134,52 @@ class VideoParityInstrumentedTest {
         app.contentResolver.openInputStream(Uri.parse(result.outputUri!!))!!.use { input -> File(app.filesDir, "qa-export-reference.mp4").outputStream().use { input.copyTo(it) } }
         assertTrue(File(app.filesDir, "qa-export-reference.mp4").length() > 0)
     }
+
+    @Test fun sharedFixtureExportsTrimmedVideoWithShiftedTelemetry() = runBlocking<Unit> {
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val fixture = assets.open("parity-export.json").bufferedReader().use {
+            container.json.decodeFromString<ExportFixture>(it.readText())
+        }
+        val fixtureOrigin = fixture.originEpochSeconds * 1_000
+        assertEquals(origin, fixtureOrigin)
+        samples = List(fixture.sampleCount) { index ->
+            samples.first().copy(
+                recordedAt = fixtureOrigin + index * fixture.sampleIntervalMillis,
+                speedKph = fixture.initialSpeedKph + index * fixture.speedStepKph
+            )
+        }
+        val widget = VideoOverlayElement(
+            metric = TelemetryMetric.SPEED,
+            landscapePosition = OverlayPosition(.5f, .5f),
+            scale = OverlayElementScale.LARGE
+        )
+        val definition = VideoOverlayTemplateDefinition(style = OverlayStyle.RACE, elements = listOf(widget))
+        export(
+            project.copy(
+                videoTrimStartSeconds = fixture.videoStartSeconds,
+                telemetryTrimStartSeconds = fixture.telemetryStartSeconds,
+                exportDurationSeconds = fixture.durationSeconds
+            ),
+            definition, true, "qa-export-parity.mp4"
+        )
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { destination ->
+            val artifact = File(destination, "qa-export-parity.mp4")
+            artifact.parentFile?.mkdirs()
+            File(app.filesDir, "qa-export-parity.mp4").copyTo(artifact, overwrite = true)
+        }
+    }
+
+    @Serializable
+    private data class ExportFixture(
+        val videoStartSeconds: Double,
+        val telemetryStartSeconds: Double,
+        val durationSeconds: Double,
+        val originEpochSeconds: Long,
+        val sampleIntervalMillis: Long,
+        val sampleCount: Int,
+        val initialSpeedKph: Double,
+        val speedStepKph: Double
+    )
 
     @Test fun trimmedExportRendersHudPreservesAudioAndDuration() = runBlocking {
         val definition = VideoOverlayTemplateDefinition.tougePro().copy(elements = VideoOverlayTemplateDefinition.tougePro().elements + VideoOverlayElement(

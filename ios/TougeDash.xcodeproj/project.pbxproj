@@ -11,6 +11,7 @@
 		06B80D050A4A57A6F2042E94 /* DriveVideoRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68EE821538067F559C124118 /* DriveVideoRecorder.swift */; };
 		07DD3DEBC6F93D500397E40D /* TougeDashRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E791078ECAA3EBD6D0CDB63 /* TougeDashRootView.swift */; };
 		0AEAC90FB71C0B4C951A3FFB /* ECUControlCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58979507C455A34C62243C7 /* ECUControlCoordinator.swift */; };
+		0D55E327C30E25FFC496CAEE /* parity-drive.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 092C29D4EB6C38BB30F3A484 /* parity-drive.mp4 */; };
 		0EBCD9A1BB5ED65085F937EC /* CloudWebAuthenticationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31DF319B7913DE4E073912F /* CloudWebAuthenticationSession.swift */; };
 		112733D2EDB08FD8A7923BD2 /* TougeDashWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E697F34CB3FBBBECDE56B5FB /* TougeDashWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		145DC707D755B1C800A818E0 /* DriveVideoFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B05E162CFE078B735FA31F7 /* DriveVideoFeatureTests.swift */; };
@@ -20,11 +21,13 @@
 		299C268AE3198AFD790B2BE8 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 44D1AEB2A62A3DE8ABBB31EF /* Localizable.strings */; };
 		2A3D137A597A3A7650DB483E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6D33CEAED617C652DE41B67A /* PrivacyInfo.xcprivacy */; };
 		2B49A361609CA52600C27390 /* IncidentCaptureEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3FD8B40DADC13A9B57FC4C /* IncidentCaptureEngine.swift */; };
+		2B53ECC1813A694233E5014E /* parity-export.json in Resources */ = {isa = PBXBuildFile; fileRef = 6C63AF2A046A52EB4493BF12 /* parity-export.json */; };
 		2ECB776AE983337F613C0CA3 /* VideoOverlayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62B812B8C9EA59F4149D7103 /* VideoOverlayViews.swift */; };
 		2F5A43CF144D24A36986C752 /* WatchAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3341A32D8FEF3D27A3E169BD /* WatchAssets.xcassets */; };
 		30A4F8895C5D5D7DCF993BBB /* CloudAccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 959C63DBA5B8A3C9E02CC0A2 /* CloudAccountService.swift */; };
 		32C08267B68F81BBDB3BE1A2 /* TougeDashWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 867564BA0BCD96BE13BB6CF2 /* TougeDashWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		34EED1753DFB332DAFB5DDC7 /* DashboardECUControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9974EC3FF4BB5544EF4CCC48 /* DashboardECUControlWidgets.swift */; };
+		387AD59C46B88D9EB8816113 /* SharedVideoExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE7A8B8BB9D6C2F638B20D2 /* SharedVideoExportTests.swift */; };
 		3BCB3D0B6BC454922D743146 /* WatchTelemetryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EC0840422B283BEFAECA00 /* WatchTelemetryController.swift */; };
 		3D36302E4ADB8DAAB6E746E4 /* DashboardTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1008C0FBAC866F95BABD8A9B /* DashboardTemplateStore.swift */; };
 		418EFD2CB073246DEB3FA87F /* DriveVideoRecordingCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324ECA2B4DB8807A9925483F /* DriveVideoRecordingCard.swift */; };
@@ -135,6 +138,7 @@
 
 /* Begin PBXFileReference section */
 		0895D547B9EBC3EA495BB1F2 /* CloudSessionRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSessionRefreshTests.swift; sourceTree = "<group>"; };
+		092C29D4EB6C38BB30F3A484 /* parity-drive.mp4 */ = {isa = PBXFileReference; path = "parity-drive.mp4"; sourceTree = "<group>"; };
 		0995A0CC3CAECAE373495929 /* DashboardTemplateControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTemplateControls.swift; sourceTree = "<group>"; };
 		1008C0FBAC866F95BABD8A9B /* DashboardTemplateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTemplateStore.swift; sourceTree = "<group>"; };
 		1B05E162CFE078B735FA31F7 /* DriveVideoFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveVideoFeatureTests.swift; sourceTree = "<group>"; };
@@ -168,6 +172,7 @@
 		62B812B8C9EA59F4149D7103 /* VideoOverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoOverlayViews.swift; sourceTree = "<group>"; };
 		68EE821538067F559C124118 /* DriveVideoRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveVideoRecorder.swift; sourceTree = "<group>"; };
 		697C6502047A8B29FFEA91EF /* EngineAlertManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineAlertManager.swift; sourceTree = "<group>"; };
+		6C63AF2A046A52EB4493BF12 /* parity-export.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "parity-export.json"; sourceTree = "<group>"; };
 		6D33CEAED617C652DE41B67A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7654A8E99E70C8CC4663DAB8 /* SeventyMaiM300ImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeventyMaiM300ImportView.swift; sourceTree = "<group>"; };
 		766C369A028C9554F6713EF4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -191,6 +196,7 @@
 		C7A3F10F3D557D89DA9A256A /* TelemetryHistoryRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryHistoryRecorder.swift; sourceTree = "<group>"; };
 		C801D94F4147A704570DB3C2 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
 		C864400F6D0621EB9AE0063F /* EMUProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EMUProtocol.swift; sourceTree = "<group>"; };
+		CFE7A8B8BB9D6C2F638B20D2 /* SharedVideoExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedVideoExportTests.swift; sourceTree = "<group>"; };
 		D642E0E53B986134A1AD69DA /* CloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncManager.swift; sourceTree = "<group>"; };
 		D665D4EDDED532A21F6CE081 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/Localizable.strings; sourceTree = "<group>"; };
 		D85B1610883F11F264EE4259 /* ECUControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECUControlProtocol.swift; sourceTree = "<group>"; };
@@ -261,6 +267,15 @@
 			path = Dashboard;
 			sourceTree = "<group>";
 		};
+		251A70AC45C7EFD4B319E10C /* mobile */ = {
+			isa = PBXGroup;
+			children = (
+				995BAACC77363FC2D7164636 /* android */,
+			);
+			name = mobile;
+			path = ..;
+			sourceTree = "<group>";
+		};
 		2A9F6C019BAB88B549D3186F /* TougeDash */ = {
 			isa = PBXGroup;
 			children = (
@@ -306,6 +321,14 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		50C092DE02FA9B477CA1A63B /* src */ = {
+			isa = PBXGroup;
+			children = (
+				FF0C323B7502BDFAEE4AED23 /* androidTest */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
 		5A547565DF6B79DB0CEA1A2F /* Shared */ = {
 			isa = PBXGroup;
 			children = (
@@ -314,6 +337,14 @@
 				B0E9597493A5E8B4F4FE0524 /* WatchTelemetryPayload.swift */,
 			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		8639757549883503641A280D /* app */ = {
+			isa = PBXGroup;
+			children = (
+				50C092DE02FA9B477CA1A63B /* src */,
+			);
+			path = app;
 			sourceTree = "<group>";
 		};
 		8E241F2F2BAB07B1E7D74145 /* Watch */ = {
@@ -335,6 +366,14 @@
 				C7A3F10F3D557D89DA9A256A /* TelemetryHistoryRecorder.swift */,
 			);
 			path = History;
+			sourceTree = "<group>";
+		};
+		995BAACC77363FC2D7164636 /* android */ = {
+			isa = PBXGroup;
+			children = (
+				8639757549883503641A280D /* app */,
+			);
+			path = android;
 			sourceTree = "<group>";
 		};
 		A6FE12EEF2E84297515140A2 /* App */ = {
@@ -419,6 +458,7 @@
 			isa = PBXGroup;
 			children = (
 				0AA15F125343CC11AFE11626 /* Config */,
+				251A70AC45C7EFD4B319E10C /* mobile */,
 				5A547565DF6B79DB0CEA1A2F /* Shared */,
 				2A9F6C019BAB88B549D3186F /* TougeDash */,
 				E6FA97268087F3DA60E179DB /* TougeDashTests */,
@@ -446,8 +486,18 @@
 				1B05E162CFE078B735FA31F7 /* DriveVideoFeatureTests.swift */,
 				4755566114D5FAA70D71C3DF /* EMUProtocolTests.swift */,
 				EEC2FC81C9B018C283812A62 /* IncidentCaptureEngineTests.swift */,
+				CFE7A8B8BB9D6C2F638B20D2 /* SharedVideoExportTests.swift */,
 			);
 			path = TougeDashTests;
+			sourceTree = "<group>";
+		};
+		E78249F2E18BF64114231FC2 /* assets */ = {
+			isa = PBXGroup;
+			children = (
+				092C29D4EB6C38BB30F3A484 /* parity-drive.mp4 */,
+				6C63AF2A046A52EB4493BF12 /* parity-export.json */,
+			);
+			path = assets;
 			sourceTree = "<group>";
 		};
 		F016579EC539114E70985B47 /* Products */ = {
@@ -473,6 +523,14 @@
 				61373911C45310F82868CE77 /* WatchTelemetryBridge.swift */,
 			);
 			path = Telemetry;
+			sourceTree = "<group>";
+		};
+		FF0C323B7502BDFAEE4AED23 /* androidTest */ = {
+			isa = PBXGroup;
+			children = (
+				E78249F2E18BF64114231FC2 /* assets */,
+			);
+			path = androidTest;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -501,6 +559,7 @@
 			buildConfigurationList = 002583033F7C4E59CDA9B99E /* Build configuration list for PBXNativeTarget "TougeDashTests" */;
 			buildPhases = (
 				1EEED0A40E0FAD004EBF89D5 /* Sources */,
+				BB15442F8B0FD29A0A75913B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -635,6 +694,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB15442F8B0FD29A0A75913B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D55E327C30E25FFC496CAEE /* parity-drive.mp4 in Resources */,
+				2B53ECC1813A694233E5014E /* parity-export.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -649,6 +717,7 @@
 				145DC707D755B1C800A818E0 /* DriveVideoFeatureTests.swift in Sources */,
 				90CD28C116C9E4905866B302 /* EMUProtocolTests.swift in Sources */,
 				DE207C288E6A5A8BC5A5F109 /* IncidentCaptureEngineTests.swift in Sources */,
+				387AD59C46B88D9EB8816113 /* SharedVideoExportTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
